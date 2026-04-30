@@ -1,0 +1,81 @@
+<view class="container">
+  <view class="card">
+    <view class="title">联调目标</view>
+    <view class="tips">本页用于验证 4 件事：1) wx.login 能否取到 code；2) getPhoneNumber 能否取到 phoneCode；3) 后端微信登录主接口能否返回 COMPLETE_PROFILE 或 LOGIN_SUCCESS；4) 补资料、刷新登录态、退出登录是否能跑通。</view>
+  </view>
+
+  <view class="card">
+    <view class="title">隐私授权状态</view>
+    <view class="label">是否需要先同意隐私协议</view>
+    <view class="value {{privacyNeedAuthorization ? 'status-warn' : 'status-good'}}">{{privacyNeedAuthorization ? '需要先同意隐私协议' : '当前用户已完成隐私授权同步'}}</view>
+    <view class="label">隐私协议名称</view>
+    <view class="value">{{privacyContractName || '--'}}</view>
+    <button class="secondary-btn" bindtap="handlePrivacyCheck">刷新隐私状态</button>
+    <button class="secondary-btn" bindtap="handleOpenPrivacyContract">查看隐私协议</button>
+  </view>
+
+  <view class="card">
+    <view class="title">1. wx.login</view>
+    <view class="label">loginCode</view>
+    <view class="value {{loginCode ? 'status-good' : 'status-warn'}}">{{loginCode || '尚未获取'}}</view>
+    <button class="primary-btn" bindtap="handleWxLogin" loading="{{loginLoading}}" disabled="{{loginLoading || authSubmitting}}">执行 wx.login</button>
+  </view>
+
+  <view class="card">
+    <view class="title">2. 一键手机号授权</view>
+    <view class="label">phoneCode</view>
+    <view class="value {{phoneCode ? 'status-good' : 'status-warn'}}">{{phoneCode || '尚未获取'}}</view>
+    <button class="primary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleGetPhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{authSubmitting}}" disabled="{{authSubmitting || !loginCode}}">执行 getPhoneNumber + 同意隐私协议（主链路）</button>
+    <button class="secondary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleDebugGetPhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{debugSubmitting}}" disabled="{{debugSubmitting}}">仅验证 getPhoneNumber -> 微信手机号接口</button>
+    <button class="secondary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleLegacyPhoneDecrypt" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{legacySubmitting}}" disabled="{{legacySubmitting || !loginCode}}">仅验证旧方式 encryptedData/iv 解密手机号</button>
+    <button class="secondary-btn" open-type="getRealtimePhoneNumber|agreePrivacyAuthorization" bindgetrealtimephonenumber="handleRealtimePhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{realtimeSubmitting}}" disabled="{{realtimeSubmitting}}">仅验证 getRealtimePhoneNumber -> 微信手机号接口</button>
+    <view class="tips">注意：先执行一次 wx.login。前两个按钮分别测试“新方式手机号接口”和“旧方式 session_key 解密手机号”，第三个按钮测试实时手机号能力。</view>
+  </view>
+
+  <view class="card" wx:if="{{phoneEventText}}">
+    <view class="title">手机号授权回调明细</view>
+    <view class="json">{{phoneEventText}}</view>
+  </view>
+
+  <view class="card" wx:if="{{debugResponseText}}">
+    <view class="title">手机号接口对照实验返回</view>
+    <view class="json">{{debugResponseText}}</view>
+  </view>
+
+  <view class="card" wx:if="{{privacyEventText}}">
+    <view class="title">隐私授权事件明细</view>
+    <view class="json">{{privacyEventText}}</view>
+  </view>
+
+  <view class="card" wx:if="{{flowState}}">
+    <view class="title">3. 微信登录结果</view>
+    <view class="label">flowState</view>
+    <view class="value">{{flowState}}</view>
+    <view class="label">registerToken</view>
+    <view class="value">{{registerToken || '无'}}</view>
+    <view class="label">refreshToken</view>
+    <view class="value">{{refreshToken || '无'}}</view>
+  </view>
+
+  <view class="card" wx:if="{{needCompleteProfile}}">
+    <view class="title">4. 补录老干部资料</view>
+    <input class="input" placeholder="姓名" value="{{form.realName}}" data-field="realName" bindinput="handleFormInput" />
+    <input class="input" placeholder="性别（MALE / FEMALE）" value="{{form.gender}}" data-field="gender" bindinput="handleFormInput" />
+    <input class="input" placeholder="出生日期（如 1965-08-12）" value="{{form.birthDate}}" data-field="birthDate" bindinput="handleFormInput" />
+    <input class="input" placeholder="身份证号" value="{{form.idCardNo}}" data-field="idCardNo" bindinput="handleFormInput" />
+    <input class="input" placeholder="原单位" value="{{form.formerUnit}}" data-field="formerUnit" bindinput="handleFormInput" />
+    <input class="input" placeholder="原职级" value="{{form.rankLevel}}" data-field="rankLevel" bindinput="handleFormInput" />
+    <button class="primary-btn" bindtap="handleCompleteProfile" loading="{{profileSubmitting}}" disabled="{{profileSubmitting}}">提交资料并自动登录</button>
+  </view>
+
+  <view class="card" wx:if="{{refreshToken}}">
+    <view class="title">5. 长登录态验证</view>
+    <button class="secondary-btn" bindtap="handleRefreshToken" loading="{{refreshSubmitting}}" disabled="{{refreshSubmitting || logoutSubmitting}}">刷新登录态</button>
+    <button class="secondary-btn" bindtap="handleLogout" loading="{{logoutSubmitting}}" disabled="{{logoutSubmitting || refreshSubmitting}}">退出登录</button>
+  </view>
+
+  <view class="card" wx:if="{{responseText}}">
+    <view class="title">接口返回</view>
+    <view class="json">{{responseText}}</view>
+  </view>
+</view>

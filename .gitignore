@@ -1,0 +1,36 @@
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# backend
+backend/target/
+backend/*.log
+
+# ide
+.idea/
+.vscode/
+
+# runtime and test artifacts
+runtime-logs/
+.playwright-cli/
+*.log
+*.tmp
+*.bak
+
+# archives and local binary backups
+*.rar
+*.zip
+*.7z
+*.bundle
+
+# local secrets / credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+阿里云服务器登录.txt
+微信授权登录报错/
+报错.txt
+日志.txt

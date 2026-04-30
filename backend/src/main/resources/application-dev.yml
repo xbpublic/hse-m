@@ -1,0 +1,23 @@
+app:
+  bootstrap:
+    seed-demo-data: true
+  file:
+    public-base-url: ""
+    public-mode: mixed
+  auth:
+    sms:
+      expose-debug-code: true
+    wechat:
+      mock-enabled: true
+      appid: ${OLDERADMIN_WECHAT_APPID:}
+      secret: ${OLDERADMIN_WECHAT_SECRET:}
+      mock-openid-prefix: mock_
+      mock-unionid-prefix: mock_union_
+      mock-mobile-prefix: "139"
+    session:
+      register-token-expire-minutes: 15
+      refresh-token-expire-days: 30
+
+logging:
+  level:
+    com.olderadmin: info

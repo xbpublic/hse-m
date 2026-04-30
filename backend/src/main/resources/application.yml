@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: olderadmin-backend
+  profiles:
+    default: dev
+  datasource:
+    url: ${OLDERADMIN_DB_URL:jdbc:mysql://127.0.0.1:3306/olderadmin_fresh?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${OLDERADMIN_DB_USERNAME:root}
+    password: ${OLDERADMIN_DB_PASSWORD:123456}
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  jwt:
+    secret: ${OLDERADMIN_JWT_SECRET:please_change_to_a_very_long_secret_key_for_local_dev_olderadmin_2026}
+    expiration-hours: 10
+  bootstrap:
+    seed-demo-data: false
+  auth:
+    sms:
+      expose-debug-code: false
+    wechat:
+      mock-enabled: false
+      mock-openid-prefix: mock_
+      mock-unionid-prefix: mock_union_
+      mock-mobile-prefix: "139"
+    session:
+      register-token-expire-minutes: 15
+      refresh-token-expire-days: 30
