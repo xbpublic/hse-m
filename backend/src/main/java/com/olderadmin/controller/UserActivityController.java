@@ -110,6 +110,17 @@ public class UserActivityController {
         return ApiResponse.ok(result);
     }
 
+    @GetMapping("/identity-codes/current")
+    @PreAuthorize("hasRole('ELDER')")
+    public ApiResponse<QrCodeTicketService.IdentityCodeView> currentIdentityCode(HttpServletRequest httpServletRequest) {
+        UserAccount account = userAccountAccessService.currentAccount();
+        userAccountAccessService.ensureVerifiedForBusiness(account);
+        QrCodeTicketService.IdentityCodeView result = qrCodeTicketService.getOrCreateIdentityCode(account);
+        saveLog(account, "查看身份码", httpServletRequest,
+                "ticketNo=" + result.getTicketNo() + ";reused=" + result.isReused());
+        return ApiResponse.ok(result);
+    }
+
     @PostMapping("/activity-bookings")
     @PreAuthorize("hasRole('ELDER')")
     public ApiResponse<ActivityScheduleService.BookingResult> createBooking(

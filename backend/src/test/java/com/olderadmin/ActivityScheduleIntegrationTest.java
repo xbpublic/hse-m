@@ -515,6 +515,240 @@ class ActivityScheduleIntegrationTest {
     }
 
     @Test
+    void identityCodeShouldSupportSingleBookingDirectCheckIn() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        LocalDateTime startTime = LocalDateTime.now().plusMinutes(35).withSecond(0).withNano(0);
+        LocalDateTime endTime = startTime.plusHours(1);
+
+        long buildingId = createBuilding(adminToken, unique);
+        long venueId = createVenue(adminToken, buildingId, unique);
+        long templateId = createTemplate(adminToken, unique);
+        long occurrenceId = createOneOffOccurrence(adminToken, templateId, venueId,
+                "身份码单活动签到测试" + unique, startTime, endTime, 10, 0, "identity-single-occ-" + unique);
+
+        String elderToken = registerApprovedElderAndGetToken(adminToken, uniquePhone(), "身份码签到用户" + unique);
+        MvcResult bookingResult = mockMvc.perform(post("/api/user/activity-bookings")
+                        .header("Authorization", bearer(elderToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "occurrenceId", occurrenceId,
+                                "seatCount", 1,
+                                "clientRequestId", "identity-single-booking-" + unique
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(bookingResult);
+        long bookingId = readData(bookingResult).get("bookingId").asLong();
+
+        MvcResult firstIdentityCodeResult = mockMvc.perform(get("/api/user/identity-codes/current")
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(firstIdentityCodeResult);
+        JsonNode firstIdentityCode = readData(firstIdentityCodeResult);
+        assertEquals("IDENTITY", firstIdentityCode.get("codeType").asText());
+        assertTrue(firstIdentityCode.get("qrContent").asText().startsWith("OA|IDENTITY|"));
+        String identityQrContent = firstIdentityCode.get("qrContent").asText();
+        String identityTicketNo = firstIdentityCode.get("ticketNo").asText();
+        assertFalse(firstIdentityCode.get("reused").asBoolean());
+
+        MvcResult secondIdentityCodeResult = mockMvc.perform(get("/api/user/identity-codes/current")
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(secondIdentityCodeResult);
+        JsonNode secondIdentityCode = readData(secondIdentityCodeResult);
+        assertEquals(identityTicketNo, secondIdentityCode.get("ticketNo").asText());
+        assertTrue(secondIdentityCode.get("reused").asBoolean());
+
+        MvcResult scanResult = mockMvc.perform(post("/api/admin/identity-codes/scan")
+                        .header("Authorization", bearer(adminToken))
+                        .header(RequestTraceContext.REQUEST_ID_HEADER, "identity-scan-" + unique)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "qrContent", identityQrContent,
+                                "sceneCode", "ACTIVITY_CHECK_IN",
+                                "deviceId", "mini-program-admin-identity-001",
+                                "deviceName", "现场身份码签到小程序",
+                                "gateCode", "ACTIVITY-IDENTITY-A1",
+                                "remark", "身份码直达单场活动"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(scanResult);
+        JsonNode scanData = readData(scanResult);
+        assertEquals("IDENTITY", scanData.get("codeType").asText());
+        assertEquals("CHECK_IN", scanData.get("nextAction").asText());
+        assertTrue(scanData.get("canDirectCheckIn").asBoolean());
+        assertEquals(1, scanData.get("candidateCount").asInt());
+        assertEquals(bookingId, scanData.get("autoSelectedBookingId").asLong());
+
+        MvcResult checkInResult = mockMvc.perform(post("/api/admin/identity-codes/check-in")
+                        .header("Authorization", bearer(adminToken))
+                        .header(RequestTraceContext.REQUEST_ID_HEADER, "identity-check-in-" + unique)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "qrContent", identityQrContent,
+                                "sceneCode", "ACTIVITY_CHECK_IN",
+                                "deviceId", "mini-program-admin-identity-001",
+                                "deviceName", "现场身份码签到小程序",
+                                "gateCode", "ACTIVITY-IDENTITY-A1",
+                                "remark", "身份码直接签到"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(checkInResult);
+        JsonNode checkInData = readData(checkInResult);
+        assertEquals("IDENTITY", checkInData.get("codeType").asText());
+        assertEquals(bookingId, checkInData.get("bookingId").asLong());
+        assertEquals("CHECKED_IN", checkInData.get("bookingStatus").asText());
+        assertEquals("SCAN", checkInData.get("checkInMethod").asText());
+
+        MvcResult detailResult = mockMvc.perform(get("/api/user/activity-bookings/{bookingId}", bookingId)
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(detailResult);
+        JsonNode detailData = readData(detailResult);
+        assertEquals("CHECKED_IN", detailData.get("bookingStatus").asText());
+        assertEquals("SCAN", detailData.get("checkInMethod").asText());
+        assertFalse(detailData.get("bookingCodeAvailable").asBoolean());
+    }
+
+    @Test
+    void identityCodeScanShouldRequireBookingSelectionWhenMultipleBookingsMatch() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        LocalDateTime firstStart = LocalDateTime.now().plusMinutes(20).withSecond(0).withNano(0);
+        LocalDateTime firstEnd = firstStart.plusHours(1);
+        LocalDateTime secondStart = firstStart.plusMinutes(20);
+        LocalDateTime secondEnd = secondStart.plusHours(1);
+
+        long bookingRuleId = createBookingRule(adminToken, "身份码并发规则" + unique, "AUTO",
+                1, 1, 1, 0, 1, 7, 120, 1);
+        long buildingId = createBuilding(adminToken, unique);
+        long firstVenueId = createVenue(adminToken, buildingId, unique + "A");
+        long secondVenueId = createVenue(adminToken, buildingId, unique + "B");
+        long templateId = createTemplate(adminToken, unique, bookingRuleId);
+        long firstOccurrenceId = createOneOffOccurrence(adminToken, templateId, firstVenueId,
+                "身份码多活动A" + unique, firstStart, firstEnd, 12, 0, "identity-multi-occ-a-" + unique);
+        long secondOccurrenceId = createOneOffOccurrence(adminToken, templateId, secondVenueId,
+                "身份码多活动B" + unique, secondStart, secondEnd, 12, 0, "identity-multi-occ-b-" + unique);
+
+        String elderToken = registerApprovedElderAndGetToken(adminToken, uniquePhone(), "身份码多活动用户" + unique);
+        MvcResult firstBookingResult = mockMvc.perform(post("/api/user/activity-bookings")
+                        .header("Authorization", bearer(elderToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "occurrenceId", firstOccurrenceId,
+                                "seatCount", 1,
+                                "clientRequestId", "identity-multi-booking-a-" + unique
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(firstBookingResult);
+        long firstBookingId = readData(firstBookingResult).get("bookingId").asLong();
+
+        MvcResult secondBookingResult = mockMvc.perform(post("/api/user/activity-bookings")
+                        .header("Authorization", bearer(elderToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "occurrenceId", secondOccurrenceId,
+                                "seatCount", 1,
+                                "clientRequestId", "identity-multi-booking-b-" + unique
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(secondBookingResult);
+        long secondBookingId = readData(secondBookingResult).get("bookingId").asLong();
+        assertNotEquals(firstBookingId, secondBookingId);
+
+        MvcResult identityCodeResult = mockMvc.perform(get("/api/user/identity-codes/current")
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(identityCodeResult);
+        String identityQrContent = readData(identityCodeResult).get("qrContent").asText();
+
+        MvcResult scanResult = mockMvc.perform(post("/api/admin/identity-codes/scan")
+                        .header("Authorization", bearer(adminToken))
+                        .header(RequestTraceContext.REQUEST_ID_HEADER, "identity-multi-scan-" + unique)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "qrContent", identityQrContent,
+                                "sceneCode", "ACTIVITY_CHECK_IN",
+                                "deviceId", "mini-program-admin-identity-002",
+                                "deviceName", "现场身份码签到小程序",
+                                "gateCode", "ACTIVITY-IDENTITY-B1",
+                                "remark", "身份码命中多场活动"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(scanResult);
+        JsonNode scanData = readData(scanResult);
+        assertEquals("IDENTITY", scanData.get("codeType").asText());
+        assertEquals("SELECT_BOOKING", scanData.get("nextAction").asText());
+        assertFalse(scanData.get("canDirectCheckIn").asBoolean());
+        assertTrue(scanData.get("autoSelectedBookingId").isNull());
+        assertEquals(2, scanData.get("candidateCount").asInt());
+        assertEquals(2, scanData.get("candidates").size());
+
+        MvcResult missingSelectionResult = mockMvc.perform(post("/api/admin/identity-codes/check-in")
+                        .header("Authorization", bearer(adminToken))
+                        .header(RequestTraceContext.REQUEST_ID_HEADER, "identity-multi-checkin-missing-" + unique)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "qrContent", identityQrContent,
+                                "sceneCode", "ACTIVITY_CHECK_IN",
+                                "deviceId", "mini-program-admin-identity-002",
+                                "deviceName", "现场身份码签到小程序",
+                                "gateCode", "ACTIVITY-IDENTITY-B1",
+                                "remark", "多活动场景未选活动"
+                        ))))
+                .andExpect(status().isUnprocessableEntity())
+                .andReturn();
+        assertFailureEnvelope(missingSelectionResult,
+                ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_REQUIRED,
+                "当前身份码对应多场活动，请选择后再签到");
+
+        MvcResult selectedCheckInResult = mockMvc.perform(post("/api/admin/identity-codes/check-in")
+                        .header("Authorization", bearer(adminToken))
+                        .header(RequestTraceContext.REQUEST_ID_HEADER, "identity-multi-checkin-selected-" + unique)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "qrContent", identityQrContent,
+                                "bookingId", secondBookingId,
+                                "sceneCode", "ACTIVITY_CHECK_IN",
+                                "deviceId", "mini-program-admin-identity-002",
+                                "deviceName", "现场身份码签到小程序",
+                                "gateCode", "ACTIVITY-IDENTITY-B1",
+                                "remark", "多活动场景选择后签到"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(selectedCheckInResult);
+        JsonNode selectedCheckInData = readData(selectedCheckInResult);
+        assertEquals("IDENTITY", selectedCheckInData.get("codeType").asText());
+        assertEquals(secondBookingId, selectedCheckInData.get("bookingId").asLong());
+        assertEquals("CHECKED_IN", selectedCheckInData.get("bookingStatus").asText());
+
+        MvcResult firstDetailResult = mockMvc.perform(get("/api/user/activity-bookings/{bookingId}", firstBookingId)
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(firstDetailResult);
+        assertEquals("BOOKED", readData(firstDetailResult).get("bookingStatus").asText());
+
+        MvcResult secondDetailResult = mockMvc.perform(get("/api/user/activity-bookings/{bookingId}", secondBookingId)
+                        .header("Authorization", bearer(elderToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(secondDetailResult);
+        assertEquals("CHECKED_IN", readData(secondDetailResult).get("bookingStatus").asText());
+    }
+
+    @Test
     void manualCheckInShouldInvalidateBookingCodeAndSupportIdempotentReplay() throws Exception {
         String adminToken = loginAndGetToken("admin", "Admin@123456");
         String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();

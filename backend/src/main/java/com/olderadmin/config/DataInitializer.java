@@ -244,34 +244,25 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        if (menuConfigRepository.count() == 0) {
-            createMenu("/dashboard", "总览驾驶舱", "ADMIN,AUDITOR,OPERATOR", 1, 1, "首页总览");
-            createMenu("/profile", "个人中心", "ADMIN,AUDITOR,OPERATOR", 2, 1, "当前登录用户个人资料");
-            createMenu("/users", "用户与权限", "ADMIN,AUDITOR", 3, 1, "用户账号管理");
-            createMenu("/elder-users", "老干部审核", "ADMIN", 4, 1, "老干部注册审核与资料核验");
-            createMenu("/departments", "部门管理", "ADMIN,AUDITOR,OPERATOR", 4, 1, "部门组织管理");
-            createMenu("/positions", "岗位管理", "ADMIN,AUDITOR,OPERATOR", 5, 1, "岗位配置");
-            createMenu("/menus", "菜单管理", "ADMIN", 6, 1, "导航菜单配置");
-            createMenu("/banners", "Banner管理", "ADMIN,AUDITOR,OPERATOR", 7, 1, "首页宣传位管理");
-            createMenu("/venues", "场地管理", "ADMIN,AUDITOR,OPERATOR", 8, 1, "场地资源维护");
-            createMenu("/reservations", "预约审核", "ADMIN,AUDITOR,OPERATOR", 9, 1, "预约申请管理");
-            createMenu("/certificates", "证件办理", "ADMIN,AUDITOR,OPERATOR", 10, 1, "证件申请管理");
-            createMenu("/notifications", "消息中心", "ADMIN,AUDITOR,OPERATOR", 11, 1, "通知发布");
-            createMenu("/logs", "操作日志", "ADMIN,AUDITOR", 12, 1, "操作审计");
-            createMenu("/login-logs", "登录日志", "ADMIN,AUDITOR", 13, 1, "登录审计");
-            createMenu("/dictionaries", "数据字典", "ADMIN,AUDITOR,OPERATOR", 14, 1, "基础字典");
-            createMenu("/reservation-rules", "预约规则", "ADMIN,AUDITOR,OPERATOR", 15, 1, "预约规则配置");
-            createMenu("/certificate-rules", "证件规则", "ADMIN,AUDITOR,OPERATOR", 16, 1, "办证规则配置");
-            createMenu("/reports", "统计报表", "ADMIN,AUDITOR,OPERATOR", 17, 1, "分析报表");
-        }
-
-        if (menuConfigRepository.findByPath("/elder-users").isEmpty()) {
-            createMenu("/elder-users", "老干部审核", "ADMIN", 4, 1, "老干部注册审核与资料核验");
-        }
-
-        if (menuConfigRepository.findByPath("/activity-schedules").isEmpty()) {
-            createMenu("/activity-schedules", "娲诲姩缂栨帓", "ADMIN,AUDITOR,OPERATOR", 9, 1, "娲诲姩缂栨帓涓庡懆璇捐〃");
-        }
+        upsertMenu("/dashboard", "总览驾驶舱", "ADMIN,AUDITOR,OPERATOR", 1, 1, "首页总览");
+        upsertMenu("/profile", "个人中心", "ADMIN,AUDITOR,OPERATOR", 2, 1, "当前登录用户个人资料");
+        upsertMenu("/users", "用户与权限", "ADMIN,AUDITOR", 3, 1, "用户账号管理");
+        upsertMenu("/elder-users", "老干部审核", "ADMIN", 4, 1, "老干部注册审核与资料核验");
+        upsertMenu("/departments", "部门管理", "ADMIN,AUDITOR,OPERATOR", 4, 1, "部门组织管理");
+        upsertMenu("/positions", "岗位管理", "ADMIN,AUDITOR,OPERATOR", 5, 1, "岗位配置");
+        upsertMenu("/menus", "菜单管理", "ADMIN", 6, 1, "导航菜单配置");
+        upsertMenu("/banners", "Banner管理", "ADMIN,AUDITOR,OPERATOR", 7, 1, "首页宣传位管理");
+        upsertMenu("/venues", "场地管理", "ADMIN,AUDITOR,OPERATOR", 8, 1, "场地资源维护");
+        upsertMenu("/activity-schedules", "活动编排", "ADMIN,AUDITOR,OPERATOR", 9, 1, "活动编排与周课表");
+        upsertMenu("/reservations", "预约审核", "ADMIN,AUDITOR,OPERATOR", 9, 1, "预约申请管理");
+        upsertMenu("/certificates", "证件办理", "ADMIN,AUDITOR,OPERATOR", 10, 1, "证件申请管理");
+        upsertMenu("/notifications", "消息中心", "ADMIN,AUDITOR,OPERATOR", 11, 1, "通知发布");
+        upsertMenu("/logs", "操作日志", "ADMIN,AUDITOR", 12, 1, "操作审计");
+        upsertMenu("/login-logs", "登录日志", "ADMIN,AUDITOR", 13, 1, "登录审计");
+        upsertMenu("/dictionaries", "数据字典", "ADMIN,AUDITOR,OPERATOR", 14, 1, "基础字典");
+        upsertMenu("/reservation-rules", "预约规则", "ADMIN,AUDITOR,OPERATOR", 15, 1, "预约规则配置");
+        upsertMenu("/certificate-rules", "证件规则", "ADMIN,AUDITOR,OPERATOR", 16, 1, "办证规则配置");
+        upsertMenu("/reports", "统计报表", "ADMIN,AUDITOR,OPERATOR", 17, 1, "分析报表");
 
         if (bannerRepository.count() == 0) {
             createBanner("春季健康讲堂", "https://images.unsplash.com/photo-1519389950473-47ba0277781c", "/notifications", "INTERNAL", 1, 1, "用于首页活动推荐");
@@ -615,6 +606,17 @@ public class DataInitializer implements CommandLineRunner {
 
     private void createMenu(String path, String name, String requiredRoles, int sortNo, int visible, String remark) {
         MenuConfig entity = new MenuConfig();
+        entity.setPath(path);
+        entity.setName(name);
+        entity.setRequiredRoles(requiredRoles);
+        entity.setSortNo(sortNo);
+        entity.setVisible(visible);
+        entity.setRemark(remark);
+        menuConfigRepository.save(entity);
+    }
+
+    private void upsertMenu(String path, String name, String requiredRoles, int sortNo, int visible, String remark) {
+        MenuConfig entity = menuConfigRepository.findByPath(path).orElseGet(MenuConfig::new);
         entity.setPath(path);
         entity.setName(name);
         entity.setRequiredRoles(requiredRoles);

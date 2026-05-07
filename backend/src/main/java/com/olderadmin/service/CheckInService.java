@@ -2,6 +2,8 @@ package com.olderadmin.service;
 
 import com.olderadmin.common.RequestTraceContext;
 import com.olderadmin.common.code.ErrorCodes;
+import com.olderadmin.dto.checkin.AdminIdentityCodeCheckInRequest;
+import com.olderadmin.dto.checkin.AdminIdentityCodeScanRequest;
 import com.olderadmin.dto.checkin.AdminCheckInScanRequest;
 import com.olderadmin.dto.checkin.AdminManualCheckInRequest;
 import com.olderadmin.exception.BizException;
@@ -10,11 +12,13 @@ import com.olderadmin.model.ActivityBookingLog;
 import com.olderadmin.model.ActivityOccurrence;
 import com.olderadmin.model.QrCodeTicket;
 import com.olderadmin.model.QrScanLog;
+import com.olderadmin.model.UserAccount;
 import com.olderadmin.repository.ActivityBookingLogRepository;
 import com.olderadmin.repository.ActivityBookingRepository;
 import com.olderadmin.repository.ActivityOccurrenceRepository;
 import com.olderadmin.repository.QrCodeTicketRepository;
 import com.olderadmin.repository.QrScanLogRepository;
+import com.olderadmin.repository.UserAccountRepository;
 import com.olderadmin.security.SecurityUtils;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -25,9 +29,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
@@ -37,9 +45,14 @@ import java.util.concurrent.locks.ReentrantLock;
 public class CheckInService {
 
     private static final String CODE_TYPE_BOOKING = "BOOKING";
+    private static final String CODE_TYPE_IDENTITY = "IDENTITY";
     private static final String SCENE_ACTIVITY_CHECK_IN = "ACTIVITY_CHECK_IN";
     private static final String SCAN_MODE_RESOLVE = "RESOLVE";
     private static final String SCAN_MODE_CONSUME = "CONSUME";
+    private static final String NEXT_ACTION_CHECK_IN = "CHECK_IN";
+    private static final String NEXT_ACTION_SELECT_BOOKING = "SELECT_BOOKING";
+    private static final String NEXT_ACTION_ALREADY_CHECKED_IN = "ALREADY_CHECKED_IN";
+    private static final String NEXT_ACTION_NO_ELIGIBLE_BOOKING = "NO_ELIGIBLE_BOOKING";
     private static final String CHECK_IN_METHOD_SCAN = "SCAN";
     private static final String CHECK_IN_METHOD_MANUAL = "MANUAL";
     private static final String BOOKING_STATUS_BOOKED = "BOOKED";
@@ -58,6 +71,7 @@ public class CheckInService {
     private final ActivityBookingLogRepository activityBookingLogRepository;
     private final QrCodeTicketRepository qrCodeTicketRepository;
     private final QrScanLogRepository qrScanLogRepository;
+    private final UserAccountRepository userAccountRepository;
     private final QrCodeTicketService qrCodeTicketService;
     private final StringRedisTemplate stringRedisTemplate;
     private final TransactionTemplate transactionTemplate;
@@ -86,6 +100,53 @@ public class CheckInService {
             return result;
         } catch (BizException ex) {
             saveScanLog(requestId, request, parsedTicket, booking, occurrence, null, ex);
+            throw ex;
+        }
+    }
+
+    public IdentityCodeScanResult scanIdentityCode(AdminIdentityCodeScanRequest request) {
+        String requestId = RequestTraceContext.currentRequestId();
+        String sceneCode = normalizeUpper(request.getSceneCode());
+        String qrContent = trimToNull(request.getQrContent());
+        ParsedTicket parsedTicket = null;
+        UserAccount account = null;
+        IdentityCodeScanResult result = null;
+        try {
+            validateIdentityScanInput(sceneCode, qrContent);
+            parsedTicket = parseIdentityQrContent(qrContent);
+            QrCodeTicket ticket = loadIdentityTicketForScan(parsedTicket.getTicketNo());
+            account = loadIdentityAccount(ticket.getUserId());
+            ensureIdentityTicketActive(ticket);
+            result = buildIdentityScanResult(ticket, account, sceneCode);
+            saveIdentityScanLog(requestId, request, parsedTicket, account, result, null);
+            return result;
+        } catch (BizException ex) {
+            saveIdentityScanLog(requestId, request, parsedTicket, account, null, ex);
+            throw ex;
+        }
+    }
+
+    public CheckInResult checkInByIdentityCode(AdminIdentityCodeCheckInRequest request) {
+        String requestId = RequestTraceContext.currentRequestId();
+        String sceneCode = normalizeUpper(request.getSceneCode());
+        String qrContent = trimToNull(request.getQrContent());
+        ParsedTicket parsedTicket = null;
+        UserAccount account = null;
+        ActivityBooking selectedBooking = null;
+        CheckInResult result = null;
+        try {
+            validateIdentityScanInput(sceneCode, qrContent);
+            parsedTicket = parseIdentityQrContent(qrContent);
+            QrCodeTicket ticket = loadIdentityTicketForScan(parsedTicket.getTicketNo());
+            account = loadIdentityAccount(ticket.getUserId());
+            ensureIdentityTicketActive(ticket);
+            IdentityResolution resolution = resolveIdentityBookings(account.getId());
+            selectedBooking = selectIdentityBooking(request.getBookingId(), resolution);
+            result = consumeIdentityBooking(ticket.getTicketNo(), account.getId(), selectedBooking.getId(), request, sceneCode);
+            saveIdentityCheckInLog(requestId, request, parsedTicket, account, result, null);
+            return result;
+        } catch (BizException ex) {
+            saveIdentityCheckInLog(requestId, request, parsedTicket, account, result, ex);
             throw ex;
         }
     }
@@ -161,9 +222,32 @@ public class CheckInService {
         }
     }
 
+    private void validateIdentityScanInput(String sceneCode, String qrContent) {
+        if (!SCENE_ACTIVITY_CHECK_IN.equals(sceneCode)) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    ErrorCodes.ACTIVITY_CHECK_IN_SCENE_UNSUPPORTED, "当前签到场景不支持");
+        }
+        if (qrContent == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
+        }
+    }
+
     private ParsedTicket parseQrContent(String qrContent) {
         String[] parts = qrContent.split("\\|");
         if (parts.length != 3 || !"OA".equals(parts[0]) || !CODE_TYPE_BOOKING.equals(parts[1]) || trimToNull(parts[2]) == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
+        }
+        ParsedTicket parsed = new ParsedTicket();
+        parsed.setCodeType(parts[1]);
+        parsed.setTicketNo(parts[2].trim());
+        return parsed;
+    }
+
+    private ParsedTicket parseIdentityQrContent(String qrContent) {
+        String[] parts = qrContent.split("\\|");
+        if (parts.length != 3 || !"OA".equals(parts[0]) || !CODE_TYPE_IDENTITY.equals(parts[1]) || trimToNull(parts[2]) == null) {
             throw new BizException(HttpStatus.BAD_REQUEST,
                     ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
         }
@@ -192,6 +276,53 @@ public class CheckInService {
                         ErrorCodes.ACTIVITY_CHECK_IN_BOOKING_NOT_FOUND, "对应预约不存在"));
     }
 
+    private QrCodeTicket loadIdentityTicketForScan(String ticketNo) {
+        QrCodeTicket ticket = qrCodeTicketRepository.findByTicketNo(ticketNo)
+                .orElseThrow(() -> new BizException(HttpStatus.BAD_REQUEST,
+                        ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效"));
+        if (!CODE_TYPE_IDENTITY.equals(normalizeUpper(ticket.getCodeType()))
+                || !SCENE_ACTIVITY_CHECK_IN.equals(normalizeUpper(ticket.getSceneCode()))) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
+        }
+        return ticket;
+    }
+
+    private UserAccount loadIdentityAccount(Long userId) {
+        UserAccount account = userAccountRepository.findById(userId)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
+                        ErrorCodes.ACTIVITY_CHECK_IN_BOOKING_NOT_FOUND, "对应用户不存在"));
+        if (!"ENABLED".equalsIgnoreCase(account.getAccountStatus())
+                || !"APPROVED".equalsIgnoreCase(account.getVerifyStatus())) {
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_CHECK_IN_NOT_ALLOWED, "当前不允许签到");
+        }
+        return account;
+    }
+
+    private void ensureIdentityTicketActive(QrCodeTicket ticket) {
+        LocalDateTime now = LocalDateTime.now();
+        String ticketStatus = normalizeUpper(ticket.getTicketStatus());
+        if (ticket.getExpiresAt() != null && !ticket.getExpiresAt().isAfter(now)) {
+            if (TICKET_STATUS_ACTIVE.equals(ticketStatus)) {
+                ticket.setTicketStatus(TICKET_STATUS_EXPIRED);
+                ticket.setInvalidatedAt(now);
+                ticket.setInvalidatedReason("EXPIRED");
+                qrCodeTicketRepository.save(ticket);
+            }
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_EXPIRED, "二维码已过期");
+        }
+        if (TICKET_STATUS_INVALIDATED.equals(ticketStatus) || TICKET_STATUS_CONSUMED.equals(ticketStatus)) {
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_CHECK_IN_NOT_ALLOWED, "当前不允许签到");
+        }
+        if (!TICKET_STATUS_ACTIVE.equals(ticketStatus)) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
+        }
+    }
+
     private ActivityOccurrence loadOccurrence(Long occurrenceId) {
         return activityOccurrenceRepository.findById(occurrenceId)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
@@ -202,6 +333,177 @@ public class CheckInService {
         return activityOccurrenceRepository.findWithLockById(occurrenceId)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
                         ErrorCodes.ACTIVITY_CHECK_IN_OCCURRENCE_NOT_FOUND, "对应场次不存在"));
+    }
+
+    private IdentityCodeScanResult buildIdentityScanResult(QrCodeTicket ticket,
+                                                           UserAccount account,
+                                                           String sceneCode) {
+        IdentityResolution resolution = resolveIdentityBookings(account.getId());
+        IdentityCodeScanResult result = new IdentityCodeScanResult();
+        result.setSceneCode(sceneCode);
+        result.setCodeType(CODE_TYPE_IDENTITY);
+        result.setTicketNo(ticket.getTicketNo());
+        result.setUserId(account.getId());
+        result.setUserName(account.getRealName() == null ? account.getDisplayName() : account.getRealName());
+        result.setUserMobileMasked(maskMobile(account.getMobile()));
+        result.setExpiresAt(ticket.getExpiresAt());
+        result.setCandidateCount(resolution.getCandidates().size());
+        result.setCandidates(resolution.getCandidates());
+        result.setCanDirectCheckIn(resolution.getDirectBookingId() != null);
+        result.setAutoSelectedBookingId(resolution.getDirectBookingId());
+        result.setNextAction(resolveIdentityNextAction(resolution));
+        return result;
+    }
+
+    private IdentityResolution resolveIdentityBookings(Long userId) {
+        List<ActivityBooking> bookings = activityBookingRepository
+                .findByUserIdAndBookingStatusInOrderByOccurrenceStartTimeAsc(userId, List.of(BOOKING_STATUS_BOOKED, BOOKING_STATUS_CHECKED_IN));
+        if (bookings.isEmpty()) {
+            return new IdentityResolution(List.of(), List.of(), null);
+        }
+        Map<Long, ActivityOccurrence> occurrenceMap = activityOccurrenceRepository.findAllById(
+                        bookings.stream().map(ActivityBooking::getOccurrenceId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(ActivityOccurrence::getId, occurrence -> occurrence));
+
+        List<IdentityBookingCandidate> candidates = new ArrayList<>();
+        List<IdentityBookingCandidate> directCandidates = new ArrayList<>();
+        for (ActivityBooking booking : bookings) {
+            ActivityOccurrence occurrence = occurrenceMap.get(booking.getOccurrenceId());
+            if (occurrence == null) {
+                continue;
+            }
+            IdentityBookingCandidate candidate = buildIdentityCandidate(booking, occurrence);
+            if (candidate == null) {
+                continue;
+            }
+            candidates.add(candidate);
+            if (candidate.isCanCheckIn()) {
+                directCandidates.add(candidate);
+            }
+        }
+        candidates.sort(Comparator
+                .comparing(IdentityBookingCandidate::isCanCheckIn).reversed()
+                .thenComparing(candidate -> candidate.isAlreadyCheckedIn(), Comparator.reverseOrder())
+                .thenComparing(IdentityBookingCandidate::getStartTime, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(IdentityBookingCandidate::getBookingId));
+        Long directBookingId = directCandidates.size() == 1 ? directCandidates.get(0).getBookingId() : null;
+        return new IdentityResolution(candidates, directCandidates, directBookingId);
+    }
+
+    private IdentityBookingCandidate buildIdentityCandidate(ActivityBooking booking, ActivityOccurrence occurrence) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime openTime = occurrence.getStartTime() == null ? null : occurrence.getStartTime().minus(CHECK_IN_ADVANCE);
+        LocalDateTime closeTime = occurrence.getEndTime() == null ? null : occurrence.getEndTime().plus(CHECK_IN_GRACE);
+        if (openTime == null || closeTime == null || now.isBefore(openTime) || now.isAfter(closeTime)) {
+            return null;
+        }
+        if (!CHECK_IN_ALLOWED_OCCURRENCE_STATUSES.contains(normalizeUpper(occurrence.getOccurrenceStatus()))) {
+            return null;
+        }
+        boolean alreadyCheckedIn = BOOKING_STATUS_CHECKED_IN.equals(booking.getBookingStatus());
+        boolean canCheckIn = BOOKING_STATUS_BOOKED.equals(booking.getBookingStatus());
+        if (!alreadyCheckedIn && !canCheckIn) {
+            return null;
+        }
+        IdentityBookingCandidate candidate = new IdentityBookingCandidate();
+        candidate.setBookingId(booking.getId());
+        candidate.setBookingNo(booking.getBookingNo());
+        candidate.setBookingStatus(booking.getBookingStatus());
+        candidate.setOccurrenceId(booking.getOccurrenceId());
+        candidate.setOccurrenceTitle(booking.getOccurrenceTitle());
+        candidate.setVenueName(booking.getVenueName());
+        candidate.setStartTime(booking.getOccurrenceStartTime());
+        candidate.setEndTime(booking.getOccurrenceEndTime());
+        candidate.setAlreadyCheckedIn(alreadyCheckedIn);
+        candidate.setCanCheckIn(canCheckIn);
+        candidate.setCheckInTime(booking.getCheckInAt());
+        candidate.setCheckInMethod(booking.getCheckInMethod());
+        return candidate;
+    }
+
+    private String resolveIdentityNextAction(IdentityResolution resolution) {
+        if (resolution.getDirectBookingId() != null) {
+            return NEXT_ACTION_CHECK_IN;
+        }
+        if (!resolution.getDirectCandidates().isEmpty()) {
+            return NEXT_ACTION_SELECT_BOOKING;
+        }
+        boolean hasCheckedInCandidate = resolution.getCandidates().stream().anyMatch(IdentityBookingCandidate::isAlreadyCheckedIn);
+        if (hasCheckedInCandidate) {
+            return NEXT_ACTION_ALREADY_CHECKED_IN;
+        }
+        return NEXT_ACTION_NO_ELIGIBLE_BOOKING;
+    }
+
+    private ActivityBooking selectIdentityBooking(Long requestedBookingId, IdentityResolution resolution) {
+        if (resolution.getDirectCandidates().isEmpty()) {
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_NO_ELIGIBLE_BOOKING, "当前身份码没有可签到的活动");
+        }
+        if (requestedBookingId == null) {
+            if (resolution.getDirectBookingId() != null) {
+                return activityBookingRepository.findById(resolution.getDirectBookingId())
+                        .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
+                                ErrorCodes.ACTIVITY_CHECK_IN_BOOKING_NOT_FOUND, "预约记录不存在"));
+            }
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_REQUIRED, "当前身份码对应多场活动，请选择后再签到");
+        }
+        return resolution.getDirectCandidates().stream()
+                .filter(candidate -> Objects.equals(candidate.getBookingId(), requestedBookingId))
+                .findFirst()
+                .map(candidate -> activityBookingRepository.findById(candidate.getBookingId())
+                        .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
+                                ErrorCodes.ACTIVITY_CHECK_IN_BOOKING_NOT_FOUND, "预约记录不存在")))
+                .orElseThrow(() -> new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_NOT_MATCH, "所选活动不属于当前身份码可签到范围"));
+    }
+
+    private CheckInResult consumeIdentityBooking(String ticketNo,
+                                                 Long userId,
+                                                 Long bookingId,
+                                                 AdminIdentityCodeCheckInRequest request,
+                                                 String sceneCode) {
+        String lockKey = consumeLockKey(ticketNo + ":" + bookingId);
+        if (!acquireLock(lockKey, CONSUME_LOCK_TTL)) {
+            throw new BizException(HttpStatus.CONFLICT,
+                    ErrorCodes.ACTIVITY_CHECK_IN_CODE_REQUEST_PROCESSING, "签到处理中，请稍后重试");
+        }
+        try {
+            return Objects.requireNonNull(transactionTemplate.execute(status -> {
+                QrCodeTicket ticket = qrCodeTicketRepository.findWithLockByTicketNo(ticketNo)
+                        .orElseThrow(() -> new BizException(HttpStatus.BAD_REQUEST,
+                                ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效"));
+                ensureIdentityTicketActive(ticket);
+                if (!Objects.equals(ticket.getUserId(), userId)
+                        || !CODE_TYPE_IDENTITY.equals(normalizeUpper(ticket.getCodeType()))
+                        || !SCENE_ACTIVITY_CHECK_IN.equals(normalizeUpper(ticket.getSceneCode()))) {
+                    throw new BizException(HttpStatus.BAD_REQUEST,
+                            ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID, "二维码无效");
+                }
+                ActivityBooking booking = activityBookingRepository.findWithLockById(bookingId)
+                        .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
+                                ErrorCodes.ACTIVITY_BOOKING_NOT_FOUND, "预约记录不存在"));
+                if (!Objects.equals(booking.getUserId(), userId)) {
+                    throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                            ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_NOT_MATCH, "所选活动不属于当前身份码可签到范围");
+                }
+                ActivityOccurrence occurrence = loadOccurrenceWithLock(booking.getOccurrenceId());
+                ensureBookingCheckInAllowed(booking, occurrence, true);
+                LocalDateTime now = LocalDateTime.now();
+                applyCheckIn(booking, request.getDeviceId(), request.getGateCode(), request.getRemark(), now, CHECK_IN_METHOD_SCAN);
+                ActivityBooking savedBooking = activityBookingRepository.save(booking);
+                qrCodeTicketService.invalidateBookingCodes(List.of(savedBooking.getId()), "BOOKING_CHECKED_IN_IDENTITY");
+                evictBookingTicketKeys(savedBooking.getId(), null);
+                saveBookingLog(savedBooking, "CHECK_IN", trimToNull(request.getRemark()));
+                CheckInResult result = toResult(ticketNo, savedBooking, occurrence, sceneCode, true, false, null, null);
+                result.setCodeType(CODE_TYPE_IDENTITY);
+                return result;
+            }), "身份码签到失败");
+        } finally {
+            releaseLock(lockKey);
+        }
     }
 
     private CheckInResult buildResolveResult(String ticketNo,
@@ -389,6 +691,81 @@ public class CheckInService {
         qrScanLogRepository.save(log);
     }
 
+    private void saveIdentityScanLog(String requestId,
+                                     AdminIdentityCodeScanRequest request,
+                                     ParsedTicket parsedTicket,
+                                     UserAccount account,
+                                     IdentityCodeScanResult result,
+                                     BizException exception) {
+        QrScanLog log = new QrScanLog();
+        log.setRequestId(trimToNull(requestId));
+        log.setTicketNo(parsedTicket == null ? null : parsedTicket.getTicketNo());
+        log.setCodeType(parsedTicket == null ? CODE_TYPE_IDENTITY : parsedTicket.getCodeType());
+        log.setSceneCode(normalizeUpper(request.getSceneCode()) == null ? SCENE_ACTIVITY_CHECK_IN : normalizeUpper(request.getSceneCode()));
+        log.setScanMode(SCAN_MODE_RESOLVE);
+        log.setBookingId(result == null ? null : result.getAutoSelectedBookingId());
+        log.setUserId(account == null ? null : account.getId());
+        log.setDeviceId(trimToNull(request.getDeviceId()));
+        log.setDeviceName(trimToNull(request.getDeviceName()));
+        log.setGateCode(trimToNull(request.getGateCode()));
+        log.setOperatorId(currentOperatorId());
+        log.setOperatorName(currentOperatorName());
+        log.setScannedAt(LocalDateTime.now());
+        if (exception == null) {
+            if (result != null && NEXT_ACTION_CHECK_IN.equals(result.getNextAction())) {
+                log.setScanResult("SUCCESS");
+            } else if (result != null && NEXT_ACTION_ALREADY_CHECKED_IN.equals(result.getNextAction())) {
+                log.setScanResult("REPEATED");
+                log.setResultCode(ErrorCodes.ACTIVITY_CHECK_IN_ALREADY_DONE);
+                log.setDenyReason("已完成签到，请勿重复操作");
+            } else if (result != null && NEXT_ACTION_SELECT_BOOKING.equals(result.getNextAction())) {
+                log.setScanResult("SUCCESS");
+                log.setResultCode(ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_REQUIRED);
+                log.setDenyReason("当前身份码对应多场活动，请选择后再签到");
+            } else {
+                log.setScanResult("DENIED");
+                log.setResultCode(ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_NO_ELIGIBLE_BOOKING);
+                log.setDenyReason("当前身份码没有可签到的活动");
+            }
+        } else {
+            log.setScanResult(mapFailureScanResult(exception.getCode()));
+            log.setResultCode(exception.getCode());
+            log.setDenyReason(exception.getMessage());
+        }
+        qrScanLogRepository.save(log);
+    }
+
+    private void saveIdentityCheckInLog(String requestId,
+                                        AdminIdentityCodeCheckInRequest request,
+                                        ParsedTicket parsedTicket,
+                                        UserAccount account,
+                                        CheckInResult result,
+                                        BizException exception) {
+        QrScanLog log = new QrScanLog();
+        log.setRequestId(trimToNull(requestId));
+        log.setTicketNo(parsedTicket == null ? null : parsedTicket.getTicketNo());
+        log.setCodeType(parsedTicket == null ? CODE_TYPE_IDENTITY : parsedTicket.getCodeType());
+        log.setSceneCode(normalizeUpper(request.getSceneCode()) == null ? SCENE_ACTIVITY_CHECK_IN : normalizeUpper(request.getSceneCode()));
+        log.setScanMode(SCAN_MODE_CONSUME);
+        log.setBookingId(result == null ? request.getBookingId() : result.getBookingId());
+        log.setOccurrenceId(result == null ? null : result.getOccurrenceId());
+        log.setUserId(result == null ? (account == null ? null : account.getId()) : result.getUserId());
+        log.setDeviceId(trimToNull(request.getDeviceId()));
+        log.setDeviceName(trimToNull(request.getDeviceName()));
+        log.setGateCode(trimToNull(request.getGateCode()));
+        log.setOperatorId(currentOperatorId());
+        log.setOperatorName(currentOperatorName());
+        log.setScannedAt(LocalDateTime.now());
+        if (exception == null) {
+            log.setScanResult("SUCCESS");
+        } else {
+            log.setScanResult(mapFailureScanResult(exception.getCode()));
+            log.setResultCode(exception.getCode());
+            log.setDenyReason(exception.getMessage());
+        }
+        qrScanLogRepository.save(log);
+    }
+
     private String mapFailureScanResult(String code) {
         if (ErrorCodes.ACTIVITY_CHECK_IN_CODE_INVALID.equals(code)) {
             return "INVALID";
@@ -398,6 +775,11 @@ public class CheckInService {
         }
         if (ErrorCodes.ACTIVITY_CHECK_IN_ALREADY_DONE.equals(code)) {
             return "REPEATED";
+        }
+        if (ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_NOT_MATCH.equals(code)
+                || ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_BOOKING_REQUIRED.equals(code)
+                || ErrorCodes.ACTIVITY_CHECK_IN_IDENTITY_NO_ELIGIBLE_BOOKING.equals(code)) {
+            return "DENIED";
         }
         return "DENIED";
     }
@@ -529,6 +911,13 @@ public class CheckInService {
     }
 
     @Data
+    private static class IdentityResolution {
+        private final List<IdentityBookingCandidate> candidates;
+        private final List<IdentityBookingCandidate> directCandidates;
+        private final Long directBookingId;
+    }
+
+    @Data
     public static class CheckInResult {
         private String sceneCode;
         private String codeType;
@@ -551,5 +940,37 @@ public class CheckInService {
         private boolean repeated;
         private String denyCode;
         private String denyReason;
+    }
+
+    @Data
+    public static class IdentityCodeScanResult {
+        private String sceneCode;
+        private String codeType;
+        private String ticketNo;
+        private Long userId;
+        private String userName;
+        private String userMobileMasked;
+        private LocalDateTime expiresAt;
+        private String nextAction;
+        private boolean canDirectCheckIn;
+        private Integer candidateCount;
+        private Long autoSelectedBookingId;
+        private List<IdentityBookingCandidate> candidates;
+    }
+
+    @Data
+    public static class IdentityBookingCandidate {
+        private Long bookingId;
+        private String bookingNo;
+        private String bookingStatus;
+        private Long occurrenceId;
+        private String occurrenceTitle;
+        private String venueName;
+        private LocalDateTime startTime;
+        private LocalDateTime endTime;
+        private boolean alreadyCheckedIn;
+        private boolean canCheckIn;
+        private LocalDateTime checkInTime;
+        private String checkInMethod;
     }
 }

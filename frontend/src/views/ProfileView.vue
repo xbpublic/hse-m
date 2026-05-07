@@ -2,31 +2,76 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { EditPen, Lock, Phone, RefreshRight, User } from '@element-plus/icons-vue'
+import { EditPen, Lock, Phone, RefreshRight, Refresh, User, Ticket } from '@element-plus/icons-vue'
+import QRCode from 'qrcode'
 import { useAuthStore } from '../stores/auth'
+import http from '../api/http'
 
 const authStore = useAuthStore()
 const router = useRouter()
 
 const loading = ref(false)
+const identityLoading = ref(false)
+const identityQrUrl = ref('')
+const identityTicket = reactive({ ticketNo: '', expiresAt: '', refreshAfter: '', reused: false, qrContent: '' })
 const profile = reactive({ id: '', username: '', realName: '', phone: '', roleCode: '', status: 1 })
 const passwordForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 
 const roleLabel = computed(() => ({
   ADMIN: '管理员',
   AUDITOR: '审核员',
-  OPERATOR: '运营岗'
+  OPERATOR: '运营岗',
+  ELDER: '老干部'
 }[profile.roleCode] || profile.roleCode || '未知'))
 
 const statusLabel = computed(() => profile.status === 1 ? '启用' : '禁用')
+const isElder = computed(() => profile.roleCode === 'ELDER')
 
 const load = async () => {
   loading.value = true
   try {
     const data = await authStore.fetchProfile()
     if (data) Object.assign(profile, data)
+    if (profile.roleCode === 'ELDER') {
+      await loadIdentityCode()
+    } else {
+      identityQrUrl.value = ''
+      Object.assign(identityTicket, { ticketNo: '', expiresAt: '', refreshAfter: '', reused: false, qrContent: '' })
+    }
   } finally {
     loading.value = false
+  }
+}
+
+const loadIdentityCode = async () => {
+  if (!isElder.value) return
+  identityLoading.value = true
+  try {
+    const res = await http.get('/user/identity-codes/current')
+    const data = res.data || {}
+    Object.assign(identityTicket, {
+      ticketNo: data.ticketNo || '',
+      expiresAt: data.expiresAt || '',
+      refreshAfter: data.refreshAfter || '',
+      reused: !!data.reused,
+      qrContent: data.qrContent || ''
+    })
+    identityQrUrl.value = data.qrContent
+      ? await QRCode.toDataURL(data.qrContent, {
+          errorCorrectionLevel: 'M',
+          margin: 1,
+          width: 240,
+          color: {
+            dark: '#064e3b',
+            light: '#ffffff'
+          }
+        })
+      : ''
+  } catch (error) {
+    identityQrUrl.value = ''
+    ElMessage.error(error.message || '身份码加载失败')
+  } finally {
+    identityLoading.value = false
   }
 }
 
@@ -141,6 +186,57 @@ onMounted(load)
         </el-form>
       </div>
     </div>
+
+    <div v-if="isElder" class="oa-panel identity-card">
+      <div class="profile-section-title">
+        <div>
+          <h4>身份码</h4>
+          <p>该二维码用于工作人员现场扫码核验，可直接进入当前老人对应的可签到活动</p>
+        </div>
+        <el-button plain :loading="identityLoading" @click="loadIdentityCode">
+          <el-icon><Refresh /></el-icon>
+          刷新身份码
+        </el-button>
+      </div>
+
+      <div class="identity-body">
+        <div class="identity-qr-shell">
+          <div class="identity-qr">
+            <el-skeleton v-if="identityLoading && !identityQrUrl" :rows="5" animated />
+            <template v-else>
+              <img v-if="identityQrUrl" :src="identityQrUrl" alt="身份码二维码" />
+              <div v-else class="identity-empty">
+                <el-icon><Ticket /></el-icon>
+                <span>暂无可用身份码</span>
+              </div>
+            </template>
+          </div>
+          <div class="identity-meta-line">
+            <span>票号</span>
+            <strong>{{ identityTicket.ticketNo || '加载中' }}</strong>
+          </div>
+        </div>
+
+        <div class="identity-info">
+          <div class="identity-info-item">
+            <span>状态</span>
+            <strong>{{ identityTicket.reused ? '复用中' : '新生成' }}</strong>
+          </div>
+          <div class="identity-info-item">
+            <span>过期时间</span>
+            <strong>{{ identityTicket.expiresAt || '未加载' }}</strong>
+          </div>
+          <div class="identity-info-item">
+            <span>建议刷新时间</span>
+            <strong>{{ identityTicket.refreshAfter || '未加载' }}</strong>
+          </div>
+          <div class="identity-info-item">
+            <span>二维码内容</span>
+            <strong class="identity-content">{{ identityTicket.qrContent || '未加载' }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -239,8 +335,102 @@ onMounted(load)
   font-size: 13px;
 }
 
+.identity-card {
+  margin-top: 16px;
+  padding: 20px;
+}
+
+.identity-body {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.identity-qr-shell {
+  border: 1px solid #dceee7;
+  border-radius: 18px;
+  background: #f8fcfa;
+  padding: 16px;
+}
+
+.identity-qr {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e4f2ec;
+  overflow: hidden;
+}
+
+.identity-qr img {
+  width: 240px;
+  height: 240px;
+  display: block;
+}
+
+.identity-empty {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  color: #6a8b81;
+  font-size: 13px;
+}
+
+.identity-empty .el-icon {
+  font-size: 28px;
+  color: #0f766e;
+}
+
+.identity-meta-line {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.identity-meta-line span,
+.identity-info-item span {
+  color: #7ea39a;
+  font-size: 12px;
+}
+
+.identity-meta-line strong,
+.identity-info-item strong {
+  color: #064e3b;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.identity-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.identity-info-item {
+  border: 1px solid #dceee7;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.identity-content {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
 @media (max-width: 1120px) {
   .profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-body {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-info {
     grid-template-columns: 1fr;
   }
 }

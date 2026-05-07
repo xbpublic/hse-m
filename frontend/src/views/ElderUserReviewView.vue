@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, ArrowUp, CircleCheck, Clock, Document, View, Warning } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowUp, CircleCheck, Clock, Document, Refresh, Ticket, View, Warning } from '@element-plus/icons-vue'
+import QRCode from 'qrcode'
 import http from '../api/http'
 import { downloadResponseFile } from '../utils/download'
 
@@ -42,6 +43,21 @@ const detail = ref(null)
 const revealedMobiles = reactive({})
 const revealedIdentity = reactive({})
 const reviewHistory = ref([])
+const identityCodeVisible = ref(false)
+const identityCodeLoading = ref(false)
+const identityQrUrl = ref('')
+const identityPreview = reactive({
+  userId: null,
+  userName: '',
+  userMobileMasked: '',
+  codeType: '',
+  sceneCode: '',
+  ticketNo: '',
+  qrContent: '',
+  expiresAt: '',
+  refreshAfter: '',
+  reused: false
+})
 const page = reactive({ current: 1, size: 10, total: 0 })
 const query = reactive(readStoredFilters())
 const filtersExpanded = ref(false)
@@ -102,6 +118,70 @@ const openDetail = async (row) => {
     reviewHistory.value = historyRes.data
   } finally {
     detailLoading.value = false
+  }
+}
+
+const resetIdentityPreview = () => {
+  identityQrUrl.value = ''
+  Object.assign(identityPreview, {
+    userId: null,
+    userName: '',
+    userMobileMasked: '',
+    codeType: '',
+    sceneCode: '',
+    ticketNo: '',
+    qrContent: '',
+    expiresAt: '',
+    refreshAfter: '',
+    reused: false
+  })
+}
+
+const loadIdentityCode = async (row, source = 'dialog') => {
+  identityCodeLoading.value = true
+  try {
+    const res = await http.get(`/admin/elder-users/${row.id}/identity-code`, { params: { source } })
+    Object.assign(identityPreview, res.data || {})
+    identityQrUrl.value = identityPreview.qrContent
+      ? await QRCode.toDataURL(identityPreview.qrContent, {
+          errorCorrectionLevel: 'M',
+          margin: 1,
+          width: 260,
+          color: {
+            dark: '#123b33',
+            light: '#ffffff'
+          }
+        })
+      : ''
+  } catch (error) {
+    resetIdentityPreview()
+    ElMessage.error(error?.response?.data?.message || error?.message || '身份码加载失败')
+  } finally {
+    identityCodeLoading.value = false
+  }
+}
+
+const openIdentityCode = async (row) => {
+  identityCodeVisible.value = true
+  resetIdentityPreview()
+  await loadIdentityCode(row, 'review-dialog')
+}
+
+const refreshIdentityCode = async () => {
+  if (!identityPreview.userId) return
+  await loadIdentityCode({ id: identityPreview.userId }, 'review-dialog-refresh')
+}
+
+const copyIdentityContent = async () => {
+  if (!identityPreview.qrContent) {
+    ElMessage.warning('当前还没有可复制的身份码原文')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(identityPreview.qrContent)
+    ElMessage.success('身份码原文已复制')
+  } catch (error) {
+    ElMessage.error(error?.message || '复制失败，请手动选中文本复制')
   }
 }
 
@@ -214,6 +294,8 @@ const formatTime = (value) => {
   if (!value) return '--'
   return value.replace('T', ' ').slice(0, 16)
 }
+
+const canPrepareIdentityCode = (row) => row.verifyStatus === 'APPROVED' && row.accountStatus === 'ENABLED'
 
 const actionText = (value) => ({
   SUBMIT: '提交审核',
@@ -372,9 +454,10 @@ onMounted(load)
         <el-table-column label="审核时间" width="168">
           <template #default="{ row }">{{ formatTime(row.reviewedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="260">
+        <el-table-column label="操作" fixed="right" width="320">
           <template #default="{ row }">
             <el-button type="primary" link @click="openDetail(row)">详情</el-button>
+            <el-button type="warning" link :disabled="!canPrepareIdentityCode(row)" @click="openIdentityCode(row)">身份码</el-button>
             <el-button type="success" link :disabled="row.verifyStatus !== 'PENDING'" @click="approve(row)">通过</el-button>
             <el-button type="danger" link :disabled="row.verifyStatus !== 'PENDING'" @click="reject(row)">驳回</el-button>
             <el-dropdown @command="(command) => updateAccountStatus(row, command)">
@@ -437,6 +520,45 @@ onMounted(load)
         </template>
       </div>
     </el-drawer>
+
+    <el-dialog v-model="identityCodeVisible" title="老人身份码准备" width="720px">
+      <div v-loading="identityCodeLoading" class="identity-dialog">
+        <template v-if="identityPreview.ticketNo">
+          <div class="identity-preview-grid">
+            <div class="identity-qr-panel">
+              <div class="identity-qr-box">
+                <img v-if="identityQrUrl" :src="identityQrUrl" alt="老人身份码二维码" />
+              </div>
+              <div class="identity-actions">
+                <el-button plain :icon="Refresh" @click="refreshIdentityCode">刷新身份码</el-button>
+                <el-button type="primary" :icon="Ticket" @click="copyIdentityContent">复制原文</el-button>
+              </div>
+            </div>
+
+            <div class="identity-meta-grid">
+              <div class="detail-item"><span>老人姓名</span><strong>{{ identityPreview.userName || '--' }}</strong></div>
+              <div class="detail-item"><span>手机号</span><strong>{{ identityPreview.userMobileMasked || '--' }}</strong></div>
+              <div class="detail-item"><span>票号</span><strong>{{ identityPreview.ticketNo || '--' }}</strong></div>
+              <div class="detail-item"><span>状态</span><strong>{{ identityPreview.reused ? '复用中' : '新生成' }}</strong></div>
+              <div class="detail-item"><span>过期时间</span><strong>{{ formatTime(identityPreview.expiresAt) }}</strong></div>
+              <div class="detail-item"><span>建议刷新时间</span><strong>{{ formatTime(identityPreview.refreshAfter) }}</strong></div>
+              <div class="detail-item detail-item-full">
+                <span>身份码原文</span>
+                <strong class="identity-raw">{{ identityPreview.qrContent || '--' }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="identity-guide">
+            <div class="history-title">验收怎么走</div>
+            <p>1. 这里展示的就是可真实扫码的老人身份码，默认有效期 120 秒。</p>
+            <p>2. 工作人员打开“身份码验收”页，用扫码枪或摄像头直接扫这张码。</p>
+            <p>3. 如果超过建议刷新时间，先点“刷新身份码”，再继续验收，避免因为过期导致误判。</p>
+          </div>
+        </template>
+        <el-empty v-else description="仅已通过审核且账号启用的老人可准备身份码" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -512,6 +634,71 @@ onMounted(load)
   margin-top: 18px;
 }
 
+.identity-dialog {
+  min-height: 260px;
+}
+
+.identity-preview-grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+}
+
+.identity-qr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.identity-qr-box {
+  min-height: 292px;
+  border: 1px solid #e1eee9;
+  border-radius: 16px;
+  background: #f7fcfa;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.identity-qr-box img {
+  width: 260px;
+  height: 260px;
+  display: block;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.identity-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.identity-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.identity-raw {
+  font-family: Consolas, "SFMono-Regular", "Courier New", monospace;
+  word-break: break-all;
+}
+
+.identity-guide {
+  margin-top: 18px;
+  border: 1px solid #e1eee9;
+  border-radius: 14px;
+  background: #f7fcfa;
+  padding: 14px 16px;
+}
+
+.identity-guide p {
+  margin: 8px 0 0;
+  color: #45665d;
+  line-height: 1.6;
+}
+
 .history-title {
   margin-bottom: 12px;
   font-size: 15px;
@@ -567,7 +754,9 @@ onMounted(load)
     align-items: flex-start;
   }
 
-  .detail-grid {
+  .detail-grid,
+  .identity-preview-grid,
+  .identity-meta-grid {
     grid-template-columns: 1fr;
   }
 }

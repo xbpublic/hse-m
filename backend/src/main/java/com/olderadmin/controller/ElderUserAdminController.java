@@ -13,6 +13,8 @@ import com.olderadmin.security.UserPrincipal;
 import com.olderadmin.service.ElderReviewHistoryService;
 import com.olderadmin.service.OperationLogService;
 import com.olderadmin.service.PermissionService;
+import com.olderadmin.service.QrCodeTicketService;
+import com.olderadmin.service.UserAccountAccessService;
 import com.olderadmin.util.CsvExportUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Data;
@@ -36,6 +38,8 @@ public class ElderUserAdminController {
     private final OperationLogService operationLogService;
     private final ElderReviewHistoryService elderReviewHistoryService;
     private final PermissionService permissionService;
+    private final QrCodeTicketService qrCodeTicketService;
+    private final UserAccountAccessService userAccountAccessService;
     private final RequestSourceResolver requestSourceResolver;
 
     @GetMapping
@@ -199,6 +203,26 @@ public class ElderUserAdminController {
         operationLogService.save(operator, "老干部审核", "查看身份证信息", "SUCCESS", sourceInfo,
                 operationLogService.buildDetail(target, source, null, null));
         return ApiResponse.ok(new IdentityInfoResponse(user.getIdCardNo(), user.getIdCardFrontUrl(), user.getIdCardBackUrl()));
+    }
+
+    @GetMapping("/{id}/identity-code")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<QrCodeTicketService.IdentityCodeView> identityCode(@PathVariable Long id,
+                                                                          @RequestParam(defaultValue = "detail") String source,
+                                                                          HttpServletRequest httpServletRequest) {
+        UserAccount user = userAccountRepository.findById(id).orElseThrow(() -> new BizException("用户不存在"));
+        if (!"ELDER".equals(user.getUserType())) {
+            throw new BizException("仅支持查看老干部用户");
+        }
+        userAccountAccessService.ensureVerifiedForBusiness(user);
+        QrCodeTicketService.IdentityCodeView result = qrCodeTicketService.getOrCreateIdentityCode(user);
+        RequestSourceInfo sourceInfo = requestSourceResolver.resolve(httpServletRequest);
+        UserPrincipal principal = SecurityUtils.currentUser();
+        String operator = principal == null ? "UNKNOWN" : principal.getRealName();
+        operationLogService.save(operator, "老干部审核", "准备身份码", "SUCCESS", sourceInfo,
+                operationLogService.buildDetail(user.getRealName() + "(" + user.getId() + ")", source, null,
+                        "ticketNo=" + result.getTicketNo() + ";reused=" + result.isReused()));
+        return ApiResponse.ok(result);
     }
 
     @PatchMapping("/{id}/approve")

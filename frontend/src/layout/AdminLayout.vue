@@ -14,6 +14,7 @@ import {
   Odometer,
   Setting,
   Tickets,
+  Connection,
   Histogram,
   User,
   UserFilled
@@ -35,6 +36,7 @@ const baseMenuMap = {
   '/menus': { path: '/menus', label: '菜单管理', icon: Setting, roles: ['ADMIN'], sortNo: 6 },
   '/banners': { path: '/banners', label: 'Banner管理', icon: Bell, roles: ['ADMIN', 'AUDITOR', 'OPERATOR'], sortNo: 7 },
   '/venues': { path: '/venues', label: '场地管理', icon: OfficeBuilding, roles: ['ADMIN', 'AUDITOR', 'OPERATOR'], sortNo: 8 },
+  '/identity-checkin-acceptance': { path: '/identity-checkin-acceptance', label: '身份码验收', icon: Connection, roles: ['ADMIN', 'OPERATOR'], sortNo: 9 },
   '/reservations': { path: '/reservations', label: '预约审核', icon: Calendar, roles: ['ADMIN', 'AUDITOR', 'OPERATOR'], sortNo: 9 },
   '/certificates': { path: '/certificates', label: '证件办理', icon: Tickets, roles: ['ADMIN', 'AUDITOR', 'OPERATOR'], sortNo: 10 },
   '/notifications': { path: '/notifications', label: '消息中心', icon: Bell, roles: ['ADMIN', 'AUDITOR', 'OPERATOR'], sortNo: 11 },
@@ -61,6 +63,9 @@ const menus = computed(() => {
         }
       })
     : Object.values(baseMenuMap)
+  if (remoteMenus.list.length && !source.some((item) => item.path === '/identity-checkin-acceptance')) {
+    source.push(baseMenuMap['/identity-checkin-acceptance'])
+  }
   return source
     .filter((item) => item.visible !== 0)
     .filter((item) => !item.roles?.length || item.roles.includes(authStore.roleCode))

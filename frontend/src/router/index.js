@@ -18,6 +18,7 @@ const routes = [
       { path: 'banners', component: () => import('../views/BannerView.vue') },
       { path: 'venues', component: () => import('../views/VenueListView.vue') },
       { path: 'activity-schedules', component: () => import('../views/ActivityScheduleView.vue') },
+      { path: 'identity-checkin-acceptance', component: () => import('../views/IdentityCheckInAcceptanceView.vue') },
       { path: 'reservations', component: () => import('../views/ReservationView.vue') },
       { path: 'certificates', component: () => import('../views/CertificateView.vue') },
       { path: 'notifications', component: () => import('../views/NotificationView.vue') },
@@ -39,7 +40,10 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (to.path !== '/login' && !auth.isLogin) {
-    return '/login'
+    return {
+      path: '/login',
+      query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined
+    }
   }
   if (to.path === '/login' && auth.isLogin) {
     return '/dashboard'

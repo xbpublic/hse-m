@@ -20,6 +20,10 @@ public interface QrCodeTicketRepository extends JpaRepository<QrCodeTicket, Long
                                                                               String codeType,
                                                                               String ticketStatus);
 
+    List<QrCodeTicket> findByUserIdAndCodeTypeAndTicketStatusOrderByIdDesc(Long userId,
+                                                                            String codeType,
+                                                                            String ticketStatus);
+
     List<QrCodeTicket> findByBookingIdInAndCodeTypeAndTicketStatus(Collection<Long> bookingIds,
                                                                    String codeType,
                                                                    String ticketStatus);

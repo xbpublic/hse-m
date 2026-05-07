@@ -22,6 +22,9 @@ public interface ActivityBookingRepository extends JpaRepository<ActivityBooking
 
     List<ActivityBooking> findByUserIdAndBookingStatusInOrderByBookedAtDesc(Long userId, Collection<String> statuses);
 
+    List<ActivityBooking> findByUserIdAndBookingStatusInOrderByOccurrenceStartTimeAsc(Long userId,
+                                                                                       Collection<String> statuses);
+
     List<ActivityBooking> findByUserIdAndOccurrenceIdInAndBookingStatusIn(Long userId,
                                                                           Collection<Long> occurrenceIds,
                                                                           Collection<String> statuses);
