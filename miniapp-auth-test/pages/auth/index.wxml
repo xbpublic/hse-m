@@ -1,81 +1,317 @@
-<view class="container">
-  <view class="card">
-    <view class="title">联调目标</view>
-    <view class="tips">本页用于验证 4 件事：1) wx.login 能否取到 code；2) getPhoneNumber 能否取到 phoneCode；3) 后端微信登录主接口能否返回 COMPLETE_PROFILE 或 LOGIN_SUCCESS；4) 补资料、刷新登录态、退出登录是否能跑通。</view>
+<view class="shell">
+  <view class="aurora aurora-one"></view>
+  <view class="aurora aurora-two"></view>
+
+  <view class="topbar">
+    <view>
+      <view class="brand-mark"></view>
+      <view class="brand">老干部中心</view>
+    </view>
+    <button wx:if="{{accessToken}}" class="text-button" bindtap="logout">退出</button>
   </view>
 
-  <view class="card">
-    <view class="title">隐私授权状态</view>
-    <view class="label">是否需要先同意隐私协议</view>
-    <view class="value {{privacyNeedAuthorization ? 'status-warn' : 'status-good'}}">{{privacyNeedAuthorization ? '需要先同意隐私协议' : '当前用户已完成隐私授权同步'}}</view>
-    <view class="label">隐私协议名称</view>
-    <view class="value">{{privacyContractName || '--'}}</view>
-    <button class="secondary-btn" bindtap="handlePrivacyCheck">刷新隐私状态</button>
-    <button class="secondary-btn" bindtap="handleOpenPrivacyContract">查看隐私协议</button>
-  </view>
+  <block wx:if="{{stage === 'landing'}}">
+    <view class="hero">
+      <view class="eyebrow">Secure Mini Program Access</view>
+      <view class="headline">用微信完成身份建立</view>
+      <view class="summary">手机号授权后，首次使用只需补录基础资料，审核通过即可预约活动、查看消息与使用会员服务。</view>
+    </view>
 
-  <view class="card">
-    <view class="title">1. wx.login</view>
-    <view class="label">loginCode</view>
-    <view class="value {{loginCode ? 'status-good' : 'status-warn'}}">{{loginCode || '尚未获取'}}</view>
-    <button class="primary-btn" bindtap="handleWxLogin" loading="{{loginLoading}}" disabled="{{loginLoading || authSubmitting}}">执行 wx.login</button>
-  </view>
+    <view class="login-panel">
+      <view class="panel-title">微信授权登录</view>
+      <view class="panel-copy">系统将优先使用微信加密数据完成手机号校验，并保留官方手机号凭证作为兜底。</view>
 
-  <view class="card">
-    <view class="title">2. 一键手机号授权</view>
-    <view class="label">phoneCode</view>
-    <view class="value {{phoneCode ? 'status-good' : 'status-warn'}}">{{phoneCode || '尚未获取'}}</view>
-    <button class="primary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleGetPhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{authSubmitting}}" disabled="{{authSubmitting || !loginCode}}">执行 getPhoneNumber + 同意隐私协议（主链路）</button>
-    <button class="secondary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleDebugGetPhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{debugSubmitting}}" disabled="{{debugSubmitting}}">仅验证 getPhoneNumber -> 微信手机号接口</button>
-    <button class="secondary-btn" open-type="getPhoneNumber|agreePrivacyAuthorization" bindgetphonenumber="handleLegacyPhoneDecrypt" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{legacySubmitting}}" disabled="{{legacySubmitting || !loginCode}}">仅验证旧方式 encryptedData/iv 解密手机号</button>
-    <button class="secondary-btn" open-type="getRealtimePhoneNumber|agreePrivacyAuthorization" bindgetrealtimephonenumber="handleRealtimePhoneNumber" bindagreeprivacyauthorization="handleAgreePrivacyAuthorization" loading="{{realtimeSubmitting}}" disabled="{{realtimeSubmitting}}">仅验证 getRealtimePhoneNumber -> 微信手机号接口</button>
-    <view class="tips">注意：先执行一次 wx.login。前两个按钮分别测试“新方式手机号接口”和“旧方式 session_key 解密手机号”，第三个按钮测试实时手机号能力。</view>
-  </view>
+      <view class="privacy-line" wx:if="{{privacyNeedAuthorization}}">
+        <view class="privacy-dot"></view>
+        <view class="privacy-text">需要先同意《{{privacyContractName || '用户隐私保护指引'}}》</view>
+      </view>
 
-  <view class="card" wx:if="{{phoneEventText}}">
-    <view class="title">手机号授权回调明细</view>
-    <view class="json">{{phoneEventText}}</view>
-  </view>
+      <button
+        class="primary-action"
+        open-type="getPhoneNumber|agreePrivacyAuthorization"
+        bindgetphonenumber="handleWechatLogin"
+        bindagreeprivacyauthorization="agreePrivacyAuthorization"
+        loading="{{loading}}"
+        disabled="{{loading}}"
+      >
+        微信一键登录
+      </button>
 
-  <view class="card" wx:if="{{debugResponseText}}">
-    <view class="title">手机号接口对照实验返回</view>
-    <view class="json">{{debugResponseText}}</view>
-  </view>
+      <button class="ghost-action" bindtap="openPrivacyContract">查看隐私保护指引</button>
+    </view>
 
-  <view class="card" wx:if="{{privacyEventText}}">
-    <view class="title">隐私授权事件明细</view>
-    <view class="json">{{privacyEventText}}</view>
-  </view>
+    <view class="flow-strip">
+      <view class="flow-item active">
+        <text>01</text>
+        <view>微信授权</view>
+      </view>
+      <view class="flow-line"></view>
+      <view class="flow-item">
+        <text>02</text>
+        <view>补录资料</view>
+      </view>
+      <view class="flow-line"></view>
+      <view class="flow-item">
+        <text>03</text>
+        <view>后台审核</view>
+      </view>
+    </view>
+  </block>
 
-  <view class="card" wx:if="{{flowState}}">
-    <view class="title">3. 微信登录结果</view>
-    <view class="label">flowState</view>
-    <view class="value">{{flowState}}</view>
-    <view class="label">registerToken</view>
-    <view class="value">{{registerToken || '无'}}</view>
-    <view class="label">refreshToken</view>
-    <view class="value">{{refreshToken || '无'}}</view>
-  </view>
+  <block wx:elif="{{stage === 'profile'}}">
+    <view class="section-head">
+      <view class="eyebrow">Profile Completion</view>
+      <view class="page-title">补录基础资料</view>
+      <view class="page-copy">手机号 {{mobile}} 已完成微信授权。请提交基础资料进入管理员审核。</view>
+    </view>
 
-  <view class="card" wx:if="{{needCompleteProfile}}">
-    <view class="title">4. 补录老干部资料</view>
-    <input class="input" placeholder="姓名" value="{{form.realName}}" data-field="realName" bindinput="handleFormInput" />
-    <input class="input" placeholder="性别（MALE / FEMALE）" value="{{form.gender}}" data-field="gender" bindinput="handleFormInput" />
-    <input class="input" placeholder="出生日期（如 1965-08-12）" value="{{form.birthDate}}" data-field="birthDate" bindinput="handleFormInput" />
-    <input class="input" placeholder="身份证号" value="{{form.idCardNo}}" data-field="idCardNo" bindinput="handleFormInput" />
-    <input class="input" placeholder="原单位" value="{{form.formerUnit}}" data-field="formerUnit" bindinput="handleFormInput" />
-    <input class="input" placeholder="原职级" value="{{form.rankLevel}}" data-field="rankLevel" bindinput="handleFormInput" />
-    <button class="primary-btn" bindtap="handleCompleteProfile" loading="{{profileSubmitting}}" disabled="{{profileSubmitting}}">提交资料并自动登录</button>
-  </view>
+    <view class="form-surface">
+      <view class="field">
+        <view class="field-label">姓名</view>
+        <input class="input" placeholder="请输入真实姓名" value="{{form.realName}}" data-field="realName" bindinput="handleInput" />
+      </view>
 
-  <view class="card" wx:if="{{refreshToken}}">
-    <view class="title">5. 长登录态验证</view>
-    <button class="secondary-btn" bindtap="handleRefreshToken" loading="{{refreshSubmitting}}" disabled="{{refreshSubmitting || logoutSubmitting}}">刷新登录态</button>
-    <button class="secondary-btn" bindtap="handleLogout" loading="{{logoutSubmitting}}" disabled="{{logoutSubmitting || refreshSubmitting}}">退出登录</button>
-  </view>
+      <view class="field">
+        <view class="field-label">性别</view>
+        <view class="segmented">
+          <view class="segment {{form.gender === 'MALE' ? 'selected' : ''}}" data-value="MALE" bindtap="chooseGender">男</view>
+          <view class="segment {{form.gender === 'FEMALE' ? 'selected' : ''}}" data-value="FEMALE" bindtap="chooseGender">女</view>
+        </view>
+      </view>
 
-  <view class="card" wx:if="{{responseText}}">
-    <view class="title">接口返回</view>
-    <view class="json">{{responseText}}</view>
-  </view>
+      <view class="field">
+        <view class="field-label">原单位</view>
+        <input class="input" placeholder="例如：某某单位" value="{{form.formerUnit}}" data-field="formerUnit" bindinput="handleInput" />
+      </view>
+
+      <view class="field">
+        <view class="field-label">原职级</view>
+        <input class="input" placeholder="例如：处级 / 局级" value="{{form.rankLevel}}" data-field="rankLevel" bindinput="handleInput" />
+      </view>
+
+      <view class="field optional">
+        <view class="field-label">出生日期</view>
+        <input class="input" placeholder="可选，如 1965-08-12" value="{{form.birthDate}}" data-field="birthDate" bindinput="handleInput" />
+      </view>
+
+      <view class="field optional">
+        <view class="field-label">身份证号</view>
+        <input class="input" placeholder="可选，用于后续核验" value="{{form.idCardNo}}" data-field="idCardNo" bindinput="handleInput" />
+      </view>
+
+      <button class="primary-action form-submit" bindtap="submitProfile" loading="{{loading}}" disabled="{{loading}}">
+        提交资料
+      </button>
+    </view>
+  </block>
+
+  <block wx:elif="{{stage === 'review'}}">
+    <view class="status-page">
+      <view class="status-orbit">
+        <view class="status-core"></view>
+      </view>
+      <view class="eyebrow">Review In Progress</view>
+      <view class="page-title">资料已提交，等待管理员审核</view>
+      <view class="page-copy">审核通过后，你将自动获得预约活动、查看预约码和接收通知的完整小程序权限。</view>
+
+      <view class="status-table">
+        <view class="status-row">
+          <text>账号状态</text>
+          <view>{{accountStatus || 'ENABLED'}}</view>
+        </view>
+        <view class="status-row">
+          <text>审核状态</text>
+          <view>{{verifyStatus || 'PENDING'}}</view>
+        </view>
+      </view>
+
+      <button class="primary-action" bindtap="refreshAccessContext" loading="{{refreshing}}" disabled="{{refreshing}}">
+        刷新审核结果
+      </button>
+    </view>
+  </block>
+
+  <block wx:elif="{{stage === 'home'}}">
+    <view class="home-hero">
+      <view class="eyebrow">Welcome Back</view>
+      <view class="page-title">{{userName || '您好'}}</view>
+      <view class="page-copy">审核已通过，可以正常使用小程序服务。</view>
+    </view>
+
+    <view class="verify-grid">
+      <view class="verify-card">
+        <view class="verify-label">登录码 wx.login code</view>
+        <view class="verify-value mono">{{loginCode || '本次从缓存恢复，暂无新的登录码'}}</view>
+      </view>
+      <view class="verify-card">
+        <view class="verify-label">手机号授权码 phoneCode</view>
+        <view class="verify-value mono">{{lastPhoneCode || '本次未重新授权手机号'}}</view>
+      </view>
+      <view class="verify-card">
+        <view class="verify-label">审核 / 账号状态</view>
+        <view class="verify-value">{{verifyStatus || '--'}} / {{accountStatus || '--'}}</view>
+      </view>
+      <view class="verify-card">
+        <view class="verify-label">业务权限</view>
+        <view class="verify-value">{{canReserve ? '可预约' : '不可预约'}} / {{canApplyCertificate ? '可办证' : '不可办证'}}</view>
+      </view>
+    </view>
+
+    <view class="service-list">
+      <view class="service-row">
+        <view>
+          <view class="service-title">活动预约</view>
+          <view class="service-copy">查看活动安排并提交预约</view>
+        </view>
+        <view class="chevron">›</view>
+      </view>
+      <view class="service-row">
+        <view>
+          <view class="service-title">我的预约</view>
+          <view class="service-copy">查看预约状态与预约码</view>
+        </view>
+        <view class="chevron">›</view>
+      </view>
+      <view class="service-row">
+        <view>
+          <view class="service-title">消息中心</view>
+          <view class="service-copy">接收审核、活动和系统通知</view>
+        </view>
+        <view class="chevron">›</view>
+      </view>
+      <view class="service-row">
+        <view>
+          <view class="service-title">个人资料</view>
+          <view class="service-copy">查看基础身份信息与审核状态</view>
+        </view>
+        <view class="chevron">›</view>
+      </view>
+    </view>
+
+    <view class="verify-panel">
+      <view class="panel-title">预约流程验收</view>
+      <view class="panel-copy">这里直接调用正式用户端接口：查询活动场次、提交预约、查看我的预约、生成预约码和身份码。</view>
+
+      <view class="button-row">
+        <button class="secondary-action" bindtap="loadPortalData" loading="{{portalLoading}}" disabled="{{portalLoading}}">
+          刷新活动与预约
+        </button>
+        <button class="secondary-action" bindtap="refreshIdentityCode" loading="{{identityCodeLoading}}" disabled="{{identityCodeLoading}}">
+          生成身份码
+        </button>
+      </view>
+
+      <view class="reminder-card">
+        <view class="result-title">微信活动提醒</view>
+        <view class="result-line">状态：{{activityReminderStatusText || '未开启提醒'}}</view>
+        <view class="result-line">提醒范围：已预约的今天 / 明天活动</view>
+        <button
+          class="secondary-action reminder-action"
+          bindtap="requestActivityReminderSubscription"
+          loading="{{activityReminderLoading}}"
+          disabled="{{activityReminderLoading}}"
+        >
+          {{activityReminderEnabled ? '重新授权提醒' : '开启活动提醒'}}
+        </button>
+      </view>
+
+      <view class="status-table compact-table">
+        <view class="status-row">
+          <text>活动周</text>
+          <view>{{activityWeekStart || '--'}} 至 {{activityWeekEnd || '--'}}</view>
+        </view>
+        <view class="status-row">
+          <text>本周场次</text>
+          <view>{{activityOccurrences.length}} 条</view>
+        </view>
+        <view class="status-row">
+          <text>我的预约</text>
+          <view>{{myBookings.length}} 条</view>
+        </view>
+      </view>
+
+      <view class="field seat-field">
+        <view class="field-label">预约席位数</view>
+        <input class="input" type="number" value="{{bookingSeatCount}}" bindinput="handleSeatCountInput" />
+      </view>
+
+      <view class="sub-title">1. 选择活动场次并提交预约</view>
+      <view wx:if="{{activityOccurrences.length}}" class="flow-list">
+        <view wx:for="{{activityOccurrences}}" wx:key="occurrenceId" class="flow-card">
+          <view class="flow-main">
+            <view class="flow-title">{{item.title || '未命名活动'}}</view>
+            <view class="flow-copy">{{item.startText}} - {{item.endText}}</view>
+            <view class="flow-copy">{{item.venueName || '未知场地'}} · 剩余 {{item.remainingCapacity || 0}} / {{item.capacityTotal || 0}}</view>
+          </view>
+          <view class="flow-actions">
+            <view class="status-pill {{item.statusPillClass}}">{{item.bookableText}}</view>
+            <button
+              class="small-action"
+              data-id="{{item.occurrenceId}}"
+              bindtap="submitActivityBooking"
+              loading="{{bookingSubmitting}}"
+              disabled="{{bookingSubmitting || !item.canSubmitBooking}}"
+            >
+              预约
+            </button>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="empty-tip">暂无场次。可以先在管理端创建/发布活动计划，或点“刷新活动与预约”。</view>
+
+      <view wx:if="{{latestBookingResult}}" class="result-card">
+        <view class="result-title">最近一次预约结果</view>
+        <view class="result-line">预约ID：{{latestBookingResult.bookingId || '--'}}</view>
+        <view class="result-line">预约号：{{latestBookingResult.bookingNo || '--'}}</view>
+        <view class="result-line">状态：{{latestBookingResult.bookingStatus || '--'}}</view>
+      </view>
+
+      <view class="sub-title">2. 查看我的预约并生成预约码</view>
+      <view wx:if="{{myBookings.length}}" class="flow-list">
+        <view wx:for="{{myBookings}}" wx:key="bookingId" class="flow-card">
+          <view class="flow-main">
+            <view class="flow-title">{{item.occurrenceTitle || '未命名预约'}}</view>
+            <view class="flow-copy">预约号 {{item.bookingNo || '--'}} · {{item.bookingStatus || '--'}}</view>
+            <view class="flow-copy">{{item.startText}} - {{item.endText}}</view>
+            <view class="flow-copy">{{item.venueName || '未知场地'}} · {{item.seatCount || 1}} 席</view>
+          </view>
+          <view class="flow-actions">
+            <button
+              class="small-action"
+              data-id="{{item.bookingId}}"
+              bindtap="loadBookingCode"
+              loading="{{item.codeLoading}}"
+              disabled="{{!item.canGenerateBookingCode}}"
+            >
+              预约码
+            </button>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="empty-tip">暂无预约记录。提交预约后这里会出现预约号和预约状态。</view>
+
+      <view wx:if="{{latestBookingCode}}" class="code-card">
+        <view class="result-title">预约码 BOOKING</view>
+        <view class="code-line mono" selectable="true">{{latestBookingCode.qrContent}}</view>
+        <view class="result-line">票号：{{latestBookingCode.ticketNo}}</view>
+        <view class="result-line">预约：{{latestBookingCode.occurrenceTitle || '--'}}</view>
+        <view class="result-line">过期：{{latestBookingCode.expiresText || '--'}}，建议刷新：{{latestBookingCode.refreshText || '--'}}</view>
+        <button class="copy-action" catchtap="copyLatestBookingCode">复制预约码内容</button>
+      </view>
+
+      <view class="sub-title">3. 生成身份码并在管理端验收</view>
+      <view wx:if="{{latestIdentityCode}}" class="code-card">
+        <view class="result-title">身份码 IDENTITY</view>
+        <view class="code-line mono" selectable="true">{{latestIdentityCode.qrContent}}</view>
+        <view class="result-line">票号：{{latestIdentityCode.ticketNo}}</view>
+        <view class="result-line">用户：{{latestIdentityCode.userName || '--'}} / {{latestIdentityCode.userMobileMasked || '--'}}</view>
+        <view class="result-line">过期：{{latestIdentityCode.expiresText || '--'}}，建议刷新：{{latestIdentityCode.refreshText || '--'}}</view>
+        <button class="copy-action" catchtap="copyLatestIdentityCode">复制身份码内容</button>
+      </view>
+      <view wx:else class="empty-tip">点击“生成身份码”后，会显示可在管理端验收页粘贴/扫码的内容。</view>
+    </view>
+  </block>
+
+  <view class="toast-line" wx:if="{{statusText}}">{{statusText}}</view>
+  <view class="error-line" wx:if="{{lastError}}">{{lastError}}</view>
 </view>

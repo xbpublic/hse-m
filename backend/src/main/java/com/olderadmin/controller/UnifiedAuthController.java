@@ -188,6 +188,8 @@ public class UnifiedAuthController {
         return ApiResponse.ok(unifiedAuthService.elderWechatLogin(
                 request.getLoginCode(),
                 request.getPhoneCode(),
+                request.getEncryptedData(),
+                request.getIv(),
                 sourceInfo,
                 request.getDeviceId(),
                 request.getTraceId() == null ? UUID.randomUUID().toString() : request.getTraceId()
@@ -444,8 +446,9 @@ public class UnifiedAuthController {
     public static class ElderWechatLoginRequest {
         @NotBlank
         private String loginCode;
-        @NotBlank
         private String phoneCode;
+        private String encryptedData;
+        private String iv;
         private String deviceId;
         private String traceId;
     }

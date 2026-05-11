@@ -27,6 +27,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -374,11 +375,13 @@ public class UnifiedAuthService {
 
     public ElderWechatLoginResult elderWechatLogin(String loginCode,
                                                    String phoneCode,
+                                                   String encryptedData,
+                                                   String iv,
                                                    RequestSourceInfo sourceInfo,
                                                    String deviceId,
                                                    String traceId) {
         WechatAuthService.WechatIdentity identity = wechatAuthService.resolveIdentity(loginCode);
-        String mobile = wechatAuthService.resolveMobile(phoneCode);
+        String mobile = resolveWechatMobile(identity, phoneCode, encryptedData, iv);
         String ip = sourceInfo == null ? null : sourceInfo.getRealIp();
         String userAgent = sourceInfo == null ? null : sourceInfo.getUserAgent();
         String lockKey = "lock:elder:wechat-login:" + identity.getOpenid();
@@ -389,7 +392,7 @@ public class UnifiedAuthService {
             UserAuthBinding binding = findWechatBinding(identity.getOpenid(), identity.getUnionid());
             if (binding != null) {
                 UserAccount user = userAccountRepository.findById(binding.getUserId()).orElseThrow(() -> new BizException("用户不存在"));
-                return ElderWechatLoginResult.loginSuccess(loginSuccess(user, user.getMobile(), "WECHAT", ip, userAgent, deviceId, traceId));
+                return elderWechatLoginSuccess(user, ip, userAgent, deviceId, traceId);
             }
             Optional<UserAccount> userOpt = userAccountRepository.findByMobile(mobile);
             if (userOpt.isPresent()) {
@@ -403,7 +406,7 @@ public class UnifiedAuthService {
                 if (identity.getUnionid() != null && !identity.getUnionid().isBlank()) {
                     ensureBinding(user.getId(), "WECHAT", identity.getUnionid(), null, 0);
                 }
-                return ElderWechatLoginResult.loginSuccess(loginSuccess(user, user.getMobile(), "WECHAT", ip, userAgent, deviceId, traceId));
+                return elderWechatLoginSuccess(user, ip, userAgent, deviceId, traceId);
             }
             RegisterPayload payload = new RegisterPayload();
             payload.setOpenid(identity.getOpenid());
@@ -415,6 +418,31 @@ public class UnifiedAuthService {
         } finally {
             stringRedisTemplate.delete(lockKey);
         }
+    }
+
+    private String resolveWechatMobile(WechatAuthService.WechatIdentity identity,
+                                       String phoneCode,
+                                       String encryptedData,
+                                       String iv) {
+        if (StringUtils.hasText(encryptedData) && StringUtils.hasText(iv)) {
+            WechatAuthService.LegacyPhoneDecryptResult result = wechatAuthService.decryptLegacyPhone(identity, encryptedData, iv);
+            return result.getPhoneNumber();
+        }
+        if (StringUtils.hasText(phoneCode)) {
+            return wechatAuthService.resolveMobile(phoneCode);
+        }
+        throw new BizException("微信手机号授权参数不完整");
+    }
+
+    private ElderWechatLoginResult elderWechatLoginSuccess(UserAccount user,
+                                                           String ip,
+                                                           String userAgent,
+                                                           String deviceId,
+                                                           String traceId) {
+        AuthPolicy policy = resolvePolicy(user.getUserType(), user.getRoleCode());
+        ensureLoginMethodAllowed(policy, "WECHAT");
+        ensureAccountEnabled(user);
+        return ElderWechatLoginResult.loginSuccess(loginSuccess(user, user.getMobile(), "WECHAT", ip, userAgent, deviceId, traceId));
     }
 
     public LoginResult completeElderProfile(String registerToken,

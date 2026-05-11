@@ -10,8 +10,30 @@ const loading = ref(false)
 const activeTab = ref('buildings')
 
 const buildings = ref([])
+const buildingOptions = ref([])
 const venues = ref([])
 const equipmentCatalog = ref([])
+
+const buildingQuery = reactive({
+  keyword: '',
+  status: ''
+})
+
+const venueQuery = reactive({
+  keyword: '',
+  buildingId: null,
+  status: ''
+})
+
+const equipmentQuery = reactive({
+  keyword: '',
+  equipmentCategory: '',
+  status: ''
+})
+
+const buildingPage = reactive({ current: 1, size: 10, total: 0 })
+const venuePage = reactive({ current: 1, size: 10, total: 0 })
+const equipmentPage = reactive({ current: 1, size: 10, total: 0 })
 
 const buildingDialog = ref(false)
 const buildingForm = reactive({
@@ -66,11 +88,29 @@ const venueEquipmentDialog = ref(false)
 const equipmentEditingVenue = ref(null)
 const venueEquipmentItems = ref([])
 
-const buildingCount = computed(() => buildings.value.length)
-const activeBuildingCount = computed(() => buildings.value.filter((item) => item.status === 1).length)
-const roomCount = computed(() => venues.value.length)
-const equipmentCount = computed(() => equipmentCatalog.value.length)
+const buildingCount = computed(() => buildingPage.total)
+const activeBuildingCount = computed(() => buildingOptions.value.length)
+const roomCount = computed(() => venuePage.total)
+const equipmentCount = computed(() => equipmentPage.total)
 const totalCapacity = computed(() => venues.value.reduce((sum, item) => sum + (Number(item.capacity) || 0), 0))
+
+const statusOptions = [
+  { label: '全部状态', value: '' },
+  { label: '启用', value: 1 },
+  { label: '停用', value: 0 }
+]
+
+const buildRequestId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+const requestHeaders = (prefix) => ({
+  headers: {
+    'X-Request-Id': buildRequestId(prefix)
+  }
+})
+
+const normalizeFilter = (value) => value === '' || value === null ? undefined : value
+
+const pageRecords = (res) => res.data?.records || []
 
 const resetBuildingForm = () => {
   Object.assign(buildingForm, {
@@ -88,7 +128,7 @@ const resetBuildingForm = () => {
 const resetVenueForm = () => {
   Object.assign(venueForm, {
     id: null,
-    buildingId: buildings.value[0]?.id || null,
+    buildingId: buildingOptions.value[0]?.id || buildings.value[0]?.id || null,
     floorNo: 3,
     floorLabel: '3层',
     roomNo: '',
@@ -124,20 +164,104 @@ const resetEquipmentForm = () => {
   })
 }
 
+const loadBuildingOptions = async () => {
+  const res = await http.get('/admin/buildings', { params: { page: 1, pageSize: 500, status: 1 } })
+  buildingOptions.value = pageRecords(res)
+}
+
+const loadBuildings = async () => {
+  const res = await http.get('/admin/buildings', {
+    params: {
+      page: buildingPage.current,
+      pageSize: buildingPage.size,
+      keyword: buildingQuery.keyword || undefined,
+      status: normalizeFilter(buildingQuery.status)
+    }
+  })
+  buildings.value = pageRecords(res)
+  buildingPage.total = res.data?.total || 0
+}
+
+const loadVenues = async () => {
+  const res = await http.get('/venues', {
+    params: {
+      page: venuePage.current,
+      pageSize: venuePage.size,
+      keyword: venueQuery.keyword || undefined,
+      buildingId: normalizeFilter(venueQuery.buildingId),
+      status: normalizeFilter(venueQuery.status)
+    }
+  })
+  venues.value = pageRecords(res)
+  venuePage.total = res.data?.total || 0
+}
+
+const loadEquipmentCatalog = async () => {
+  const res = await http.get('/admin/equipment-catalog', {
+    params: {
+      page: equipmentPage.current,
+      pageSize: equipmentPage.size,
+      keyword: equipmentQuery.keyword || undefined,
+      equipmentCategory: equipmentQuery.equipmentCategory || undefined,
+      status: normalizeFilter(equipmentQuery.status)
+    }
+  })
+  equipmentCatalog.value = pageRecords(res)
+  equipmentPage.total = res.data?.total || 0
+}
+
 const loadAll = async () => {
   loading.value = true
   try {
-    const [buildingRes, venueRes, equipmentRes] = await Promise.all([
-      http.get('/admin/buildings', { params: { page: 1, size: 200 } }),
-      http.get('/venues', { params: { page: 1, size: 300 } }),
-      http.get('/admin/equipment-catalog', { params: { page: 1, size: 300 } })
-    ])
-    buildings.value = buildingRes.data.records
-    venues.value = venueRes.data.records
-    equipmentCatalog.value = equipmentRes.data.records
+    await Promise.all([loadBuildings(), loadBuildingOptions(), loadVenues(), loadEquipmentCatalog()])
   } finally {
     loading.value = false
   }
+}
+
+const searchBuildings = async () => {
+  buildingPage.current = 1
+  await loadBuildings()
+}
+
+const resetBuildingQuery = async () => {
+  Object.assign(buildingQuery, { keyword: '', status: '' })
+  await searchBuildings()
+}
+
+const searchVenues = async () => {
+  venuePage.current = 1
+  await loadVenues()
+}
+
+const resetVenueQuery = async () => {
+  Object.assign(venueQuery, { keyword: '', buildingId: null, status: '' })
+  await searchVenues()
+}
+
+const searchEquipmentCatalog = async () => {
+  equipmentPage.current = 1
+  await loadEquipmentCatalog()
+}
+
+const resetEquipmentQuery = async () => {
+  Object.assign(equipmentQuery, { keyword: '', equipmentCategory: '', status: '' })
+  await searchEquipmentCatalog()
+}
+
+const changeBuildingPage = async (current) => {
+  buildingPage.current = current
+  await loadBuildings()
+}
+
+const changeVenuePage = async (current) => {
+  venuePage.current = current
+  await loadVenues()
+}
+
+const changeEquipmentPage = async (current) => {
+  equipmentPage.current = current
+  await loadEquipmentCatalog()
 }
 
 const editBuilding = (row) => {
@@ -146,12 +270,20 @@ const editBuilding = (row) => {
 }
 
 const saveBuilding = async () => {
-  const payload = { ...buildingForm }
-  if (payload.id) {
-    await http.put(`/admin/buildings/${payload.id}`, payload)
+  const payload = {
+    buildingCode: buildingForm.buildingCode,
+    buildingName: buildingForm.buildingName,
+    campusCode: buildingForm.campusCode,
+    address: buildingForm.address,
+    floorCount: buildingForm.floorCount,
+    status: buildingForm.status,
+    description: buildingForm.description
+  }
+  if (buildingForm.id) {
+    await http.put(`/admin/buildings/${buildingForm.id}`, payload)
     ElMessage.success('楼栋更新成功')
   } else {
-    await http.post('/admin/buildings', payload)
+    await http.post('/admin/buildings', payload, requestHeaders('building-create'))
     ElMessage.success('楼栋新增成功')
   }
   buildingDialog.value = false
@@ -175,12 +307,32 @@ const openVenueDialog = (row = null) => {
 }
 
 const saveVenue = async () => {
-  const payload = { ...venueForm }
-  if (payload.id) {
-    await http.put(`/venues/${payload.id}`, payload)
+  const payload = {
+    buildingId: venueForm.buildingId,
+    floorNo: venueForm.floorNo,
+    floorLabel: venueForm.floorLabel,
+    roomNo: venueForm.roomNo,
+    roomCode: venueForm.roomCode,
+    doorplateNo: venueForm.doorplateNo,
+    name: venueForm.name,
+    type: venueForm.type,
+    capacity: venueForm.capacity,
+    areaSquareMeters: venueForm.areaSquareMeters,
+    location: venueForm.location,
+    openTime: venueForm.openTime,
+    closeTime: venueForm.closeTime,
+    status: venueForm.status,
+    supportsRecurring: venueForm.supportsRecurring,
+    minBookingMinutes: venueForm.minBookingMinutes,
+    maxBookingMinutes: venueForm.maxBookingMinutes,
+    managerUserId: venueForm.managerUserId,
+    description: venueForm.description
+  }
+  if (venueForm.id) {
+    await http.put(`/venues/${venueForm.id}`, payload)
     ElMessage.success('房间更新成功')
   } else {
-    await http.post('/venues', payload)
+    await http.post('/venues', payload, requestHeaders('venue-create'))
     ElMessage.success('房间新增成功')
   }
   venueDialog.value = false
@@ -201,12 +353,21 @@ const editEquipment = (row) => {
 }
 
 const saveEquipment = async () => {
-  const payload = { ...equipmentForm }
-  if (payload.id) {
-    await http.put(`/admin/equipment-catalog/${payload.id}`, payload)
+  const payload = {
+    equipmentCode: equipmentForm.equipmentCode,
+    equipmentName: equipmentForm.equipmentName,
+    equipmentCategory: equipmentForm.equipmentCategory,
+    unitName: equipmentForm.unitName,
+    reservableFlag: equipmentForm.reservableFlag,
+    conflictFlag: equipmentForm.conflictFlag,
+    status: equipmentForm.status,
+    description: equipmentForm.description
+  }
+  if (equipmentForm.id) {
+    await http.put(`/admin/equipment-catalog/${equipmentForm.id}`, payload)
     ElMessage.success('设备更新成功')
   } else {
-    await http.post('/admin/equipment-catalog', payload)
+    await http.post('/admin/equipment-catalog', payload, requestHeaders('equipment-create'))
     ElMessage.success('设备新增成功')
   }
   equipmentDialog.value = false
@@ -276,9 +437,9 @@ onMounted(async () => {
         <div class="oa-summary-hint">支持按楼栋、楼层、门牌号组织</div>
       </div>
       <div class="oa-summary-card">
-        <div class="oa-summary-label"><el-icon><DataLine /></el-icon>总容量</div>
+        <div class="oa-summary-label"><el-icon><DataLine /></el-icon>本页容量</div>
         <div class="oa-summary-value">{{ totalCapacity }}</div>
-        <div class="oa-summary-hint">当前全部房间可承载总人数</div>
+        <div class="oa-summary-hint">当前房间列表页可承载人数</div>
       </div>
       <div class="oa-summary-card">
         <div class="oa-summary-label"><el-icon><SetUp /></el-icon>设备种类</div>
@@ -293,6 +454,14 @@ onMounted(async () => {
           <div class="resource-header">
             <div class="resource-hint">维护楼栋基础信息，用于房间归属、筛选和展示</div>
             <el-button v-if="authStore.canManageUsers" type="primary" @click="resetBuildingForm(); buildingDialog = true">新增楼栋</el-button>
+          </div>
+          <div class="resource-filters">
+            <el-input v-model="buildingQuery.keyword" clearable placeholder="楼栋编码 / 名称 / 地址" @keyup.enter="searchBuildings" />
+            <el-select v-model="buildingQuery.status" placeholder="状态" clearable>
+              <el-option v-for="item in statusOptions" :key="item.label" :label="item.label" :value="item.value" />
+            </el-select>
+            <el-button type="primary" @click="searchBuildings">查询</el-button>
+            <el-button @click="resetBuildingQuery">重置</el-button>
           </div>
           <el-table class="oa-table-animated" :data="buildings" v-loading="loading" border table-layout="auto">
             <el-table-column prop="buildingCode" label="楼栋编码" width="120" />
@@ -313,12 +482,32 @@ onMounted(async () => {
               </template>
             </el-table-column>
           </el-table>
+          <div class="resource-pagination">
+            <el-pagination
+              :total="buildingPage.total"
+              :current-page="buildingPage.current"
+              :page-size="buildingPage.size"
+              layout="total, prev, pager, next"
+              @current-change="changeBuildingPage"
+            />
+          </div>
         </el-tab-pane>
 
         <el-tab-pane label="房间场地" name="venues">
           <div class="resource-header">
             <div class="resource-hint">房间场地是排课和预约的真正落点，必须维护到楼栋、楼层、房间号和门牌号</div>
             <el-button v-if="authStore.canOperate" type="primary" @click="openVenueDialog()">新增房间</el-button>
+          </div>
+          <div class="resource-filters">
+            <el-input v-model="venueQuery.keyword" clearable placeholder="房间名称 / 类型 / 门牌 / 设备" @keyup.enter="searchVenues" />
+            <el-select v-model="venueQuery.buildingId" placeholder="所属楼栋" clearable>
+              <el-option v-for="item in buildingOptions" :key="item.id" :label="`${item.buildingName} (${item.buildingCode})`" :value="item.id" />
+            </el-select>
+            <el-select v-model="venueQuery.status" placeholder="状态" clearable>
+              <el-option v-for="item in statusOptions" :key="item.label" :label="item.label" :value="item.value" />
+            </el-select>
+            <el-button type="primary" @click="searchVenues">查询</el-button>
+            <el-button @click="resetVenueQuery">重置</el-button>
           </div>
           <el-table class="oa-table-animated" :data="venues" v-loading="loading" border table-layout="auto">
             <el-table-column prop="buildingName" label="楼栋" width="120" />
@@ -333,6 +522,11 @@ onMounted(async () => {
             <el-table-column label="开放时间" width="160">
               <template #default="{ row }">{{ row.openTime }} - {{ row.closeTime }}</template>
             </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
+              </template>
+            </el-table-column>
             <el-table-column v-if="authStore.canOperate" label="操作" width="220" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openVenueDialog(row)">编辑</el-button>
@@ -341,12 +535,30 @@ onMounted(async () => {
               </template>
             </el-table-column>
           </el-table>
+          <div class="resource-pagination">
+            <el-pagination
+              :total="venuePage.total"
+              :current-page="venuePage.current"
+              :page-size="venuePage.size"
+              layout="total, prev, pager, next"
+              @current-change="changeVenuePage"
+            />
+          </div>
         </el-tab-pane>
 
         <el-tab-pane label="设备目录" name="equipment">
           <div class="resource-header">
             <div class="resource-hint">维护标准设备目录，供房间绑定和后续设备使用码扩展</div>
             <el-button v-if="authStore.canManageUsers" type="primary" @click="resetEquipmentForm(); equipmentDialog = true">新增设备</el-button>
+          </div>
+          <div class="resource-filters">
+            <el-input v-model="equipmentQuery.keyword" clearable placeholder="设备编码 / 名称 / 说明" @keyup.enter="searchEquipmentCatalog" />
+            <el-input v-model="equipmentQuery.equipmentCategory" clearable placeholder="设备分类" @keyup.enter="searchEquipmentCatalog" />
+            <el-select v-model="equipmentQuery.status" placeholder="状态" clearable>
+              <el-option v-for="item in statusOptions" :key="item.label" :label="item.label" :value="item.value" />
+            </el-select>
+            <el-button type="primary" @click="searchEquipmentCatalog">查询</el-button>
+            <el-button @click="resetEquipmentQuery">重置</el-button>
           </div>
           <el-table class="oa-table-animated" :data="equipmentCatalog" v-loading="loading" border table-layout="auto">
             <el-table-column prop="equipmentCode" label="设备编码" width="140" />
@@ -363,6 +575,11 @@ onMounted(async () => {
                 <el-tag :type="row.conflictFlag === 1 ? 'warning' : 'info'">{{ row.conflictFlag === 1 ? '是' : '否' }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
+              </template>
+            </el-table-column>
             <el-table-column prop="description" label="说明" min-width="200" show-overflow-tooltip />
             <el-table-column v-if="authStore.canManageUsers" label="操作" width="150" fixed="right">
               <template #default="{ row }">
@@ -371,6 +588,15 @@ onMounted(async () => {
               </template>
             </el-table-column>
           </el-table>
+          <div class="resource-pagination">
+            <el-pagination
+              :total="equipmentPage.total"
+              :current-page="equipmentPage.current"
+              :page-size="equipmentPage.size"
+              layout="total, prev, pager, next"
+              @current-change="changeEquipmentPage"
+            />
+          </div>
         </el-tab-pane>
       </el-tabs>
     </div>
@@ -382,6 +608,7 @@ onMounted(async () => {
         <el-form-item label="园区编码"><el-input v-model="buildingForm.campusCode" /></el-form-item>
         <el-form-item label="地址"><el-input v-model="buildingForm.address" /></el-form-item>
         <el-form-item label="总楼层"><el-input-number v-model="buildingForm.floorCount" :min="1" :max="100" /></el-form-item>
+        <el-form-item label="楼栋状态"><el-switch v-model="buildingForm.status" :active-value="1" :inactive-value="0" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="buildingForm.description" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>
@@ -394,11 +621,11 @@ onMounted(async () => {
       <el-form label-width="110px">
         <el-form-item label="所属楼栋">
           <el-select v-model="venueForm.buildingId" placeholder="选择楼栋" style="width: 100%">
-            <el-option v-for="item in buildings" :key="item.id" :label="`${item.buildingName} (${item.buildingCode})`" :value="item.id" />
+            <el-option v-for="item in buildingOptions" :key="item.id" :label="`${item.buildingName} (${item.buildingCode})`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="楼层">
-          <el-input-number v-model="venueForm.floorNo" :min="-5" :max="100" />
+          <el-input-number v-model="venueForm.floorNo" :min="0" :max="200" />
           <el-input v-model="venueForm.floorLabel" style="margin-left: 12px" placeholder="例如 3层" />
         </el-form-item>
         <el-form-item label="房间号"><el-input v-model="venueForm.roomNo" placeholder="例如 A303" /></el-form-item>
@@ -417,6 +644,7 @@ onMounted(async () => {
           <el-switch v-model="venueForm.supportsRecurring" :active-value="1" :inactive-value="0" />
           <span class="field-hint">是否支持长期重复课程</span>
         </el-form-item>
+        <el-form-item label="房间状态"><el-switch v-model="venueForm.status" :active-value="1" :inactive-value="0" /></el-form-item>
         <el-form-item label="时长限制">
           <el-input-number v-model="venueForm.minBookingMinutes" :min="0" placeholder="最短时长" />
           <el-input-number v-model="venueForm.maxBookingMinutes" :min="0" placeholder="最长时长" style="margin-left: 12px" />
@@ -437,6 +665,7 @@ onMounted(async () => {
         <el-form-item label="单位"><el-input v-model="equipmentForm.unitName" placeholder="台 / 套 / 面" /></el-form-item>
         <el-form-item label="可预约展示"><el-switch v-model="equipmentForm.reservableFlag" :active-value="1" :inactive-value="0" /></el-form-item>
         <el-form-item label="参与冲突"><el-switch v-model="equipmentForm.conflictFlag" :active-value="1" :inactive-value="0" /></el-form-item>
+        <el-form-item label="设备状态"><el-switch v-model="equipmentForm.status" :active-value="1" :inactive-value="0" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="equipmentForm.description" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>
@@ -492,6 +721,20 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 
+.resource-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(160px, 220px) minmax(140px, 180px) auto auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.resource-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
 .resource-hint {
   color: #6a8b81;
   font-size: 14px;
@@ -501,5 +744,17 @@ onMounted(async () => {
   margin-left: 12px;
   color: #6a8b81;
   font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .resource-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .resource-filters {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

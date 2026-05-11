@@ -4,10 +4,10 @@
   ],
   "__usePrivacyCheck__": true,
   "window": {
-    "navigationBarTitleText": "老干部认证联调",
-    "navigationBarBackgroundColor": "#0f766e",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#f4f7f7",
+    "navigationBarTitleText": "老干部中心",
+    "navigationBarBackgroundColor": "#f5f5f7",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f5f7",
     "backgroundTextStyle": "light"
   },
   "style": "v2",

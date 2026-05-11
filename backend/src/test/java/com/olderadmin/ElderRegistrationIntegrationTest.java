@@ -409,6 +409,28 @@ class ElderRegistrationIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void wechatLegacyPhoneFlowCanStartCompleteProfile() throws Exception {
+        String loginCode = "legacy-login-" + UUID.randomUUID();
+        String encryptedData = "legacy-encrypted-" + UUID.randomUUID();
+        String iv = "legacy-iv-" + UUID.randomUUID();
+
+        JsonNode loginFlow = readData(mockMvc.perform(post("/api/auth/elder/wechat-login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "loginCode", loginCode,
+                                "encryptedData", encryptedData,
+                                "iv", iv,
+                                "deviceId", "mini-device-legacy"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertEquals("COMPLETE_PROFILE", loginFlow.get("flowState").asText());
+        assertTrue(loginFlow.get("needCompleteProfile").asBoolean());
+        assertFalse(loginFlow.get("registerToken").asText().isBlank());
+        assertTrue(loginFlow.get("mobile").asText().startsWith("139"));
+    }
+
     private long registerElder(String mobile, String realName, String gender, String formerUnit, String rankLevel) throws Exception {
         String code = sendSmsCode(mobile);
         JsonNode data = readData(

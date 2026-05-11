@@ -37,6 +37,20 @@ app:
       mock-openid-prefix: mock_
       mock-unionid-prefix: mock_union_
       mock-mobile-prefix: "139"
+      subscribe:
+        enabled: ${OLDERADMIN_WECHAT_SUBSCRIBE_ENABLED:true}
+        template-id: ${OLDERADMIN_WECHAT_SUBSCRIBE_ACTIVITY_TEMPLATE_ID:TWfqDOecV2s1jU_fkzNZnqZmRBxy88R7asRXIeTPdDI}
+        today-cron: ${OLDERADMIN_WECHAT_SUBSCRIBE_TODAY_CRON:0 30 8 * * ?}
+        tomorrow-cron: ${OLDERADMIN_WECHAT_SUBSCRIBE_TOMORROW_CRON:0 0 18 * * ?}
+        zone-id: Asia/Shanghai
+        page: ${OLDERADMIN_WECHAT_SUBSCRIBE_PAGE:pages/auth/index}
+        miniprogram-state: ${OLDERADMIN_WECHAT_SUBSCRIBE_STATE:formal}
+        lang: zh_CN
+        activity-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_ACTIVITY_FIELD:thing1}
+        date-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_DATE_FIELD:time2}
+        time-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_TIME_FIELD:time4}
+        venue-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_VENUE_FIELD:thing3}
+        remark-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_REMARK_FIELD:thing5}
     session:
       register-token-expire-minutes: 15
       refresh-token-expire-days: 30
