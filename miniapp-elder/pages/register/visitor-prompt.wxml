@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-action" bindtap="goBack">‹</view>
+    <view class="nav-title">会员注册</view>
+    <view class="nav-action"></view>
+  </view>
+  <view class="content">
+    <view class="hero">
+      <view class="hero-title">注册后完成预约</view>
+      <view class="hero-copy">您已选择今日资源。请先注册成为正式会员，注册完成后会回到该资源继续确认。</view>
+    </view>
+    <oa-card>
+      <view class="info-row"><view class="info-label">资源</view><view class="info-value">{{resource.title || '已选资源'}}</view></view>
+      <view class="info-row"><view class="info-label">时间</view><view class="info-value">{{resource.timeText || '--'}}</view></view>
+      <view class="info-row"><view class="info-label">身份</view><view class="info-value">访客</view></view>
+    </oa-card>
+    <view class="fixed-space"></view>
+  </view>
+  <bottom-actions primary-text="注册并继续预约" secondary-text="返回资源" bind:primary="startRegister" bind:secondary="goBack"></bottom-actions>
+</view>

@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "oa-status-tag": "/components/oa-status-tag/index"
+  }
+}

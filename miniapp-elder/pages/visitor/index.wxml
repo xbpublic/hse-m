@@ -1,0 +1,80 @@
+<view class="visitor-page">
+  <view class="soft-paper"></view>
+
+  <view class="status-bar">
+    <text class="status-time">9:41</text>
+    <text class="status-network">5G</text>
+    <text class="status-battery">▰</text>
+  </view>
+
+  <view class="top-back" bindtap="goEntry">
+    <text>‹</text>
+  </view>
+  <text class="top-title">榆你同行</text>
+  <view class="wechat-capsule">
+    <text>•••  ◯</text>
+  </view>
+
+  <view class="identity-card">
+    <view class="identity-icon">
+      <text>访</text>
+    </view>
+    <text class="identity-title">访客临时身份</text>
+    <view class="identity-tag">
+      <text>游客/未认证</text>
+    </view>
+    <text class="identity-id">临时ID：\nV-260515-0836</text>
+    <view class="identity-code">
+      <text>ID</text>
+    </view>
+    <text class="identity-note">注册后可延续</text>
+  </view>
+
+  <view class="register-card" bindtap="goRegister">
+    <view class="left-accent"></view>
+    <text class="card-title">注册成为会员</text>
+    <text class="card-desc">注册后可提交预约、报名课程、查看记录。</text>
+    <view class="course-pill" bindtap="goCourse">
+      <text>课程报名</text>
+    </view>
+  </view>
+
+  <text class="section-title">可浏览资源</text>
+  <view class="all-link" bindtap="goReserve">
+    <text>全部</text>
+  </view>
+
+  <view class="resource-card resource-card-first" bindtap="goVisitorReserve">
+    <view class="left-accent"></view>
+    <text class="card-title">乒乓球案</text>
+    <text class="card-desc">今天 08:30-09:30 / 剩余 4 / 共 8</text>
+  </view>
+
+  <view class="resource-card resource-card-second" bindtap="goCourse">
+    <view class="left-accent"></view>
+    <text class="card-title">国标舞蹈课</text>
+    <text class="card-desc">课程信息可查看，报名需注册正式会员。</text>
+  </view>
+
+  <view class="bottom-tabs">
+    <view class="tab-divider"></view>
+    <view class="tab-item tab-scan" bindtap="goScan">
+      <view class="tab-icon tab-icon-muted">
+        <image src="/assets/tabbar/scan.png" mode="aspectFit"></image>
+      </view>
+      <text>扫一扫</text>
+    </view>
+    <view class="tab-item tab-reserve" bindtap="goVisitorReserve">
+      <view class="tab-icon tab-icon-active">
+        <image src="/assets/tabbar/calendar-active.png" mode="aspectFit"></image>
+      </view>
+      <text class="tab-active-text">预约</text>
+    </view>
+    <view class="tab-item tab-register" bindtap="goRegister">
+      <view class="tab-icon tab-icon-muted">
+        <image src="/assets/tabbar/user.png" mode="aspectFit"></image>
+      </view>
+      <text>注册</text>
+    </view>
+  </view>
+</view>

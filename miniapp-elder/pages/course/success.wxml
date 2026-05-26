@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="nav"><view class="nav-action"></view><view class="nav-title">报名结果</view><view class="nav-action"></view></view>
+  <view class="content center">
+    <view class="success-mark">✓</view>
+    <view class="section-title">课程报名成功</view>
+    <view class="muted">本期课程名额已为您保留，请按课表上课。</view>
+    <oa-button text="查看我的课程" variant="primary" bind:tap="goBookings"></oa-button>
+    <oa-button text="返回首页" variant="secondary" bind:tap="goHome"></oa-button>
+  </view>
+</view>

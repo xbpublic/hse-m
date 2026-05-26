@@ -16,11 +16,12 @@ import java.time.LocalDateTime;
 @Setter
 @Entity
 @Table(name = "wechat_subscription_send_log",
-        uniqueConstraints = @UniqueConstraint(name = "uk_wechat_sub_send_batch_user_template",
-                columnNames = {"batchKey", "userId", "templateId"}),
+        uniqueConstraints = @UniqueConstraint(name = "uk_wechat_sub_send_batch_booking_template",
+                columnNames = {"batchKey", "bookingId", "templateId"}),
         indexes = {
                 @Index(name = "idx_wechat_sub_send_batch", columnList = "batchKey,sendStatus"),
                 @Index(name = "idx_wechat_sub_send_user", columnList = "userId,reminderDate"),
+                @Index(name = "idx_wechat_sub_send_booking", columnList = "bookingId,sendStatus"),
                 @Index(name = "idx_wechat_sub_send_status", columnList = "sendStatus,createdAt")
         })
 public class WechatSubscriptionSendLog extends BaseEntity {
@@ -36,6 +37,12 @@ public class WechatSubscriptionSendLog extends BaseEntity {
 
     @Column(nullable = false)
     private Long userId;
+
+    @Column
+    private Long bookingId;
+
+    @Column
+    private Long occurrenceId;
 
     @Column(length = 64)
     private String userName;

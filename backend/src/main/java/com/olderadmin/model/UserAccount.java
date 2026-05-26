@@ -6,6 +6,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
@@ -28,6 +29,9 @@ public class UserAccount extends BaseEntity {
 
     @Column(length = 16)
     private String gender;
+
+    @Column
+    private LocalDate birthDate;
 
     @Column(length = 128)
     private String formerUnit;

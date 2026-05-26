@@ -1,0 +1,18 @@
+.slot {
+  min-height: 104rpx;
+  border-radius: 12rpx;
+  padding: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1rpx solid #DED8C9;
+}
+.time { color: #0E1140; font-size: 24rpx; font-weight: 900; }
+.state-text { color: #6F6B5F; font-size: 22rpx; margin-top: 6rpx; }
+.selected { background: #0E1140; border-color: #0E1140; }
+.selected .time, .selected .state-text { color: #fff; }
+.full { background: #FDECEC; border-color: #F1B8B8; }
+.full .time, .full .state-text { color: #BA1A1A; }
+.closed { background: #F4F1E8; opacity: .64; }

@@ -1,0 +1,18 @@
+<view class="page">
+  <view class="nav"><view class="nav-action"></view><view class="nav-title">我的</view><view class="nav-action"></view></view>
+  <view class="content">
+    <view wx:if="{{visitor}}">
+      <view class="hero"><view class="hero-title">访客身份</view><view class="hero-copy">注册成为正式会员后可查看预约、档案、通知和身份码。</view></view>
+      <view style="margin-top:24rpx;"><oa-button text="注册 / 登录" variant="primary" bind:tap="goEntry"></oa-button></view>
+    </view>
+    <view wx:else>
+      <profile-summary-card profile="{{profile}}" stats="{{stats}}"></profile-summary-card>
+      <oa-card style="margin-top:24rpx;">
+        <menu-list-item title="我的预约" desc="查看场地、设施、活动预约和课程报名记录" icon="约" bind:tap="goBookings"></menu-list-item>
+        <menu-list-item title="我的档案" desc="查看和补充会员基础资料" icon="档" bind:tap="goArchive"></menu-list-item>
+        <menu-list-item title="通知消息" desc="预约提醒、课程通知和中心公告" icon="信" badge="{{unreadCount ? unreadCount : ''}}" bind:tap="goMessages"></menu-list-item>
+        <menu-list-item title="活动中心介绍" desc="开放时间、楼层资源、联系方式" icon="中" bind:tap="goCenter"></menu-list-item>
+      </oa-card>
+    </view>
+  </view>
+</view>

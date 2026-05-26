@@ -1,0 +1,26 @@
+<view class="page">
+  <view class="nav"><view class="nav-action" bindtap="goBack">‹</view><view class="nav-title">课程报名</view><view class="nav-action"></view></view>
+  <view class="content">
+    <scroll-view scroll-x show-scrollbar="false">
+      <view style="display:flex;gap:18rpx;width:max-content;">
+        <resource-main-card wx:for="{{plans}}" wx:key="planId" item="{{item}}" active="{{active.planId === item.planId}}" bind:select="choose"></resource-main-card>
+      </view>
+    </scroll-view>
+    <oa-card wx:if="{{active}}">
+      <oa-status-tag text="课程" variant="course"></oa-status-tag>
+      <view class="section-title" style="margin-top:18rpx;">{{active.title}}</view>
+      <view class="muted">报名成功后按课表上课，不需要每节课重复预约。</view>
+      <view class="grid-2" style="margin-top:24rpx;">
+        <view class="card" style="box-shadow:none;padding:20rpx;"><view class="section-title">{{active.sessionCount || 0}} 次课</view><view class="muted">每次约 1 小时</view></view>
+        <view class="card" style="box-shadow:none;padding:20rpx;"><view class="section-title">{{active.remainingCapacity || 0}} 人</view><view class="muted">剩余名额</view></view>
+      </view>
+      <view class="info-row"><view class="info-label">周期</view><view class="info-value">{{active.startDate}} - {{active.endDate}}</view></view>
+      <view class="info-row"><view class="info-label">时间</view><view class="info-value">{{active.startClock}}-{{active.endClock}}</view></view>
+      <view class="info-row"><view class="info-label">地点</view><view class="info-value">{{active.venueName}}</view></view>
+      <view class="info-row"><view class="info-label">老师</view><view class="info-value">{{active.instructorName || '待定'}}</view></view>
+    </oa-card>
+    <oa-empty-state wx:if="{{!active}}" title="暂无课程开放" description="近期暂无可报名课程。"></oa-empty-state>
+    <view class="fixed-space"></view>
+  </view>
+  <bottom-actions primary-text="确认报名" secondary-text="返回" loading="{{submitting}}" disabled="{{!active || !active.canEnroll}}" bind:primary="submit" bind:secondary="goBack"></bottom-actions>
+</view>

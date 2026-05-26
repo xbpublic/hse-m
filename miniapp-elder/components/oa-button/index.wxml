@@ -1,0 +1,4 @@
+<button class="oa-button {{variant}} {{size}} {{disabled || loading ? 'is-disabled' : ''}}" loading="{{loading}}" disabled="{{disabled}}" open-type="{{openType}}" bindtap="handleTap" bindgetphonenumber="handleGetPhoneNumber">
+  <slot></slot>
+  <text wx:if="{{text}}">{{text}}</text>
+</button>

@@ -24,6 +24,10 @@ public class ActivityPlanRecurringRequest {
     @NotNull(message = "场地ID不能为空")
     private Long venueId;
 
+    private Long timetableTemplateId;
+
+    private Long timetableSlotId;
+
     @NotNull(message = "开始日期不能为空")
     private LocalDate startDate;
 

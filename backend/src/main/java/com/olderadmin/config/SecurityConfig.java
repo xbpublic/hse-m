@@ -50,6 +50,7 @@ public class SecurityConfig {
                                 "/api/auth/token/**",
                                 "/api/auth/logout",
                                 "/api/auth/wechat/**",
+                                "/api/public/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"

@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="nav"><view class="nav-action" bindtap="goBack">‹</view><view class="nav-title">预约详情</view><view class="nav-action"></view></view>
+  <view class="content center">
+    <oa-card>
+      <oa-status-tag text="{{detail.bookingStatus || 'BOOKED'}}" variant="success"></oa-status-tag>
+      <view class="section-title" style="margin-top:18rpx;">{{detail.occurrenceTitle}}</view>
+      <view class="muted">请在预约时间前往使用，现场由工作人员扫码核验。</view>
+      <canvas canvas-id="bookingQr" style="width:240rpx;height:240rpx;margin:28rpx auto;background:#fff;"></canvas>
+      <view class="muted">预约码：{{code.ticketNo || detail.bookingNo}}</view>
+    </oa-card>
+    <oa-card>
+      <view class="info-row"><view class="info-label">时间</view><view class="info-value">{{timeText}}</view></view>
+      <view class="info-row"><view class="info-label">地点</view><view class="info-value">{{detail.venueName}} {{detail.roomNo || ''}}</view></view>
+      <view class="info-row"><view class="info-label">状态</view><view class="info-value">{{detail.bookingStatus}}</view></view>
+    </oa-card>
+    <view class="fixed-space"></view>
+  </view>
+  <bottom-actions primary-text="修改预约" secondary-text="取消预约" bind:primary="goReserve" bind:secondary="openCancel"></bottom-actions>
+  <oa-dialog visible="{{cancelVisible}}" title="确认取消预约？" content="取消后，该时段将释放给其他会员预约。" confirm-text="确认取消" cancel-text="保留预约" variant="error" bind:confirm="confirmCancel" bind:cancel="closeCancel"></oa-dialog>
+</view>

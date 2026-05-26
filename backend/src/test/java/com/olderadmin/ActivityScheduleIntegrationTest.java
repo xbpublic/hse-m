@@ -196,6 +196,193 @@ class ActivityScheduleIntegrationTest {
     }
 
     @Test
+    void timetableTemplateSlotShouldDriveRecurringCourseTime() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        LocalDate nextMonday = LocalDate.now().plusWeeks(2)
+                .minusDays(LocalDate.now().plusWeeks(2).getDayOfWeek().getValue() - 1L);
+
+        long buildingId = createBuilding(adminToken, unique);
+        long venueId = createVenue(adminToken, buildingId, unique);
+        long templateId = createTemplate(adminToken, unique);
+
+        MvcResult timetableResult = mockMvc.perform(post("/api/admin/activity-timetable-templates")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "templateCode", "TT" + unique,
+                                "templateName", "标准课表" + unique,
+                                "status", "ENABLED",
+                                "description", "上午一节、下午一节",
+                                "slots", List.of(
+                                        Map.of("periodName", "上午", "slotName", "第一节", "startClock", "08:30", "endClock", "09:30", "sortOrder", 1, "status", "ENABLED"),
+                                        Map.of("periodName", "下午", "slotName", "第四节", "startClock", "14:30", "endClock", "15:30", "sortOrder", 2, "status", "ENABLED")
+                                )
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(timetableResult);
+        JsonNode timetable = readData(timetableResult);
+        long timetableTemplateId = timetable.get("id").asLong();
+        long slotId = timetable.get("slots").get(1).get("id").asLong();
+
+        MvcResult conflictResult = mockMvc.perform(post("/api/admin/activity-plans/conflict-check")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "mode", "RECURRING",
+                                "templateId", templateId,
+                                "title", "书法基础班" + unique,
+                                "venueId", venueId,
+                                "timetableTemplateId", timetableTemplateId,
+                                "timetableSlotId", slotId,
+                                "startDate", nextMonday.toString(),
+                                "endDate", nextMonday.plusWeeks(2).toString(),
+                                "daysOfWeek", List.of(1),
+                                "instructorName", "陈老师" + unique
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(conflictResult);
+        JsonNode conflict = readData(conflictResult);
+        assertEquals(3, conflict.get("previewCount").asInt());
+        assertTrue(conflict.get("previewItems").get(0).get("startTime").asText().contains("14:30"));
+
+        MvcResult recurringResult = mockMvc.perform(post("/api/admin/activity-plans/recurring")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("templateId", templateId),
+                                Map.entry("title", "书法基础班" + unique),
+                                Map.entry("venueId", venueId),
+                                Map.entry("timetableTemplateId", timetableTemplateId),
+                                Map.entry("timetableSlotId", slotId),
+                                Map.entry("startDate", nextMonday.toString()),
+                                Map.entry("endDate", nextMonday.plusWeeks(2).toString()),
+                                Map.entry("daysOfWeek", List.of(1)),
+                                Map.entry("capacityTotal", 18),
+                                Map.entry("allowWaiting", 1),
+                                Map.entry("instructorName", "陈老师" + unique),
+                                Map.entry("clientRequestId", "tt-recurring-" + unique)
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(recurringResult);
+        JsonNode recurring = readData(recurringResult);
+        assertEquals(3, recurring.get("generatedCount").asInt());
+        long occurrenceId = recurring.get("occurrenceIds").get(0).asLong();
+
+        MvcResult occurrenceResult = mockMvc.perform(get("/api/admin/activity-occurrences/{id}", occurrenceId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(occurrenceResult);
+        JsonNode occurrence = readData(occurrenceResult);
+        assertEquals(timetableTemplateId, occurrence.get("timetableTemplateId").asLong());
+        assertEquals(slotId, occurrence.get("timetableSlotId").asLong());
+        assertEquals("第四节", occurrence.get("timetableSlotName").asText());
+        assertTrue(occurrence.get("startTime").asText().contains("14:30"));
+        assertTrue(occurrence.get("endTime").asText().contains("15:30"));
+
+        MvcResult boardResult = mockMvc.perform(get("/api/admin/activity-occurrences/timetable/week")
+                        .header("Authorization", bearer(adminToken))
+                        .param("weekStart", mondayOf(nextMonday))
+                        .param("venueId", String.valueOf(venueId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(boardResult);
+        JsonNode board = readData(boardResult);
+        assertEquals(1, board.get("venues").size());
+        assertTrue(board.toString().contains("第四节"));
+        assertTrue(board.toString().contains("RECURRING"));
+    }
+
+    @Test
+    void publicMiniappOccurrenceAndCourseEnrollmentApisShouldWork() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        LocalDate nextMonday = LocalDate.now().plusWeeks(3)
+                .minusDays(LocalDate.now().plusWeeks(3).getDayOfWeek().getValue() - 1L);
+
+        long buildingId = createBuilding(adminToken, unique);
+        long venueId = createVenue(adminToken, buildingId, unique);
+        long templateId = createTemplate(adminToken, unique, null, "COURSE");
+
+        MvcResult planResult = mockMvc.perform(post("/api/admin/activity-plans/recurring")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("templateId", templateId),
+                                Map.entry("title", "智能手机课" + unique),
+                                Map.entry("venueId", venueId),
+                                Map.entry("startDate", nextMonday.toString()),
+                                Map.entry("endDate", nextMonday.plusWeeks(1).toString()),
+                                Map.entry("startClock", "09:00:00"),
+                                Map.entry("endClock", "10:00:00"),
+                                Map.entry("daysOfWeek", List.of(1)),
+                                Map.entry("capacityTotal", 6),
+                                Map.entry("allowWaiting", 0),
+                                Map.entry("bookingOpenMinutesBefore", 43200),
+                                Map.entry("bookingCloseMinutesBefore", 0),
+                                Map.entry("cancelDeadlineMinutesBefore", 0),
+                                Map.entry("publishStatus", "PUBLISHED"),
+                                Map.entry("clientRequestId", "miniapp-course-" + unique)
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(planResult);
+        long planId = readData(planResult).get("planId").asLong();
+
+        MvcResult publicResult = mockMvc.perform(get("/api/public/miniapp/activity-occurrences")
+                        .param("startDate", nextMonday.toString())
+                        .param("endDate", nextMonday.plusWeeks(1).toString())
+                        .param("keyword", unique))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(publicResult);
+        JsonNode publicData = readData(publicResult);
+        assertTrue(publicData.get("total").asLong() >= 1);
+        assertFalse(publicData.toString().contains("userMobile"));
+        assertFalse(publicData.toString().contains("realName"));
+
+        String elderToken = registerApprovedElderAndGetToken(adminToken, uniquePhone(), "课程会员" + unique);
+        MvcResult courseListResult = mockMvc.perform(get("/api/user/course-plans")
+                        .header("Authorization", bearer(elderToken))
+                        .param("keyword", unique))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(courseListResult);
+        JsonNode courseList = readData(courseListResult);
+        assertTrue(courseList.get("total").asLong() >= 1);
+        JsonNode course = findPlanById(courseList.get("records"), planId);
+        assertEquals("COURSE", course.get("category").asText());
+        assertTrue(course.get("canEnroll").asBoolean());
+
+        MvcResult enrollmentResult = mockMvc.perform(post("/api/user/course-enrollments")
+                        .header("Authorization", bearer(elderToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "planId", planId,
+                                "clientRequestId", "course-enroll-" + unique
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(enrollmentResult);
+        JsonNode enrollment = readData(enrollmentResult);
+        assertEquals(planId, enrollment.get("planId").asLong());
+        assertTrue(enrollment.get("bookedOccurrenceCount").asInt() >= 1);
+
+        mockMvc.perform(post("/api/user/course-enrollments")
+                        .header("Authorization", bearer(elderToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "planId", planId,
+                                "clientRequestId", "course-enroll-repeat-" + unique
+                        ))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void userOccurrenceListShouldSupportMultiConditionQuery() throws Exception {
         String adminToken = loginAndGetToken("admin", "Admin@123456");
         String unique = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -2382,6 +2569,7 @@ class ActivityScheduleIntegrationTest {
                                 "smsCode", code,
                                 "realName", realName,
                                 "gender", "MALE",
+                                "birthDate", "1956-01-01",
                                 "formerUnit", "老干部活动中心",
                                 "rankLevel", "一级调研员"
                         ))))

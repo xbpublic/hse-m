@@ -1,0 +1,4 @@
+mysql -uroot -p -h127.0.0.1 -P33060 olderadmin_fresh
+输入 MySQL 密码：
+
+<在服务器上手动输入数据库密码>

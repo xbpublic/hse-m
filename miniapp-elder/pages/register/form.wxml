@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-action" bindtap="goBack">‹</view>
+    <view class="nav-title">填写资料</view>
+    <view class="nav-action"></view>
+  </view>
+  <view class="content">
+    <oa-card variant="highlight">
+      <view class="muted">手机号来自微信授权，可在资料中展示；正式提交必填姓名、性别、出生日期。</view>
+    </oa-card>
+    <view class="form-field">
+      <view class="form-label">姓名（必填）</view>
+      <input class="input" data-field="realName" value="{{form.realName}}" bindinput="input" placeholder="请输入真实姓名"/>
+    </view>
+    <view class="form-field">
+      <view class="form-label">性别（必填）</view>
+      <picker mode="selector" range="{{['MALE','FEMALE']}}" bindchange="chooseGender">
+        <view class="input">{{form.gender === 'MALE' ? '男' : '女'}}</view>
+      </picker>
+    </view>
+    <view class="form-field">
+      <view class="form-label">出生日期（必填）</view>
+      <picker mode="date" bindchange="chooseBirthDate">
+        <view class="input">{{form.birthDate || '请选择出生日期'}}</view>
+      </picker>
+    </view>
+    <view class="form-field">
+      <view class="form-label">手机号（微信授权）</view>
+      <input class="input" data-field="mobile" value="{{form.mobile}}" bindinput="input" placeholder="微信手机号"/>
+    </view>
+    <view class="form-field">
+      <view class="form-label">身份证号（可选）</view>
+      <input class="input" data-field="idCardNo" value="{{form.idCardNo}}" bindinput="input" placeholder="可选填"/>
+    </view>
+    <view class="form-field">
+      <view class="form-label">原单位（可选）</view>
+      <input class="input" data-field="formerUnit" value="{{form.formerUnit}}" bindinput="input" placeholder="可选填"/>
+    </view>
+    <view class="form-field">
+      <view class="form-label">原职级（可选）</view>
+      <input class="input" data-field="rankLevel" value="{{form.rankLevel}}" bindinput="input" placeholder="可选填"/>
+    </view>
+    <view wx:if="{{error}}" class="danger-text">{{error}}</view>
+    <view class="fixed-space"></view>
+  </view>
+  <bottom-actions primary-text="提交资料" secondary-text="返回" loading="{{loading}}" bind:primary="submit" bind:secondary="goBack"></bottom-actions>
+</view>

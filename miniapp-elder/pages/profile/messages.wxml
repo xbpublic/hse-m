@@ -1,0 +1,7 @@
+<view class="page">
+  <view class="nav"><view class="nav-action" bindtap="goBack">‹</view><view class="nav-title">通知消息</view><view class="nav-action link" bindtap="markAll">已读</view></view>
+  <view class="content">
+    <notice-card wx:for="{{records}}" wx:key="id" title="{{item.title}}" content="{{item.content}}" type="{{item.type}}" read="{{item.read}}" data-id="{{item.id}}" bind:tap="read"></notice-card>
+    <oa-empty-state wx:if="{{records.length === 0}}" title="暂无通知" description="目前没有新通知。"></oa-empty-state>
+  </view>
+</view>

@@ -78,6 +78,9 @@ public class UserPortalController {
         if (request.getGender() != null && !request.getGender().isBlank()) {
             account.setGender(request.getGender());
         }
+        if (request.getBirthDate() != null) {
+            account.setBirthDate(request.getBirthDate());
+        }
         if (request.getFormerUnit() != null && !request.getFormerUnit().isBlank()) {
             account.setFormerUnit(request.getFormerUnit());
         }
@@ -421,6 +424,7 @@ public class UserPortalController {
         private String realName;
         private String mobile;
         private String gender;
+        private java.time.LocalDate birthDate;
         private String formerUnit;
         private String rankLevel;
         private String idCardNo;
@@ -436,6 +440,7 @@ public class UserPortalController {
         private String realName;
         private String mobile;
         private String gender;
+        private java.time.LocalDate birthDate;
         private String formerUnit;
         private String rankLevel;
         private String verifyStatus;
@@ -457,6 +462,7 @@ public class UserPortalController {
             response.setRealName(account.getRealName());
             response.setMobile(account.getMobile());
             response.setGender(account.getGender());
+            response.setBirthDate(account.getBirthDate());
             response.setFormerUnit(account.getFormerUnit());
             response.setRankLevel(account.getRankLevel());
             response.setVerifyStatus(account.getVerifyStatus());

@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -181,6 +182,7 @@ public class UnifiedAuthService {
                                    String smsCode,
                                    String realName,
                                    String gender,
+                                   String birthDate,
                                    String formerUnit,
                                    String rankLevel,
                                     String idCardNo,
@@ -195,7 +197,7 @@ public class UnifiedAuthService {
         if (userAccountRepository.findByMobile(mobile).isPresent()) {
             throw new BizException("手机号已注册，请直接登录");
         }
-        validateElderRegistration(realName, gender, formerUnit, rankLevel);
+        validateElderRegistration(realName, gender, birthDate);
         UserAccount user = new UserAccount();
         user.setUserType("ELDER");
         user.setRoleCode("ELDER");
@@ -203,6 +205,7 @@ public class UnifiedAuthService {
         user.setRealName(realName);
         user.setMobile(mobile);
         user.setGender(gender);
+        user.setBirthDate(parseBirthDate(birthDate));
         user.setFormerUnit(formerUnit);
         user.setRankLevel(rankLevel);
         user.setIdCardNo(idCardNo);
@@ -249,6 +252,7 @@ public class UnifiedAuthService {
                                       String mobile,
                                       String realName,
                                       String gender,
+                                      String birthDate,
                                       String formerUnit,
                                       String rankLevel,
                                       String idCardNo,
@@ -266,7 +270,7 @@ public class UnifiedAuthService {
             throw new BizException("该微信已绑定账号");
         }
 
-        validateElderRegistration(realName, gender, formerUnit, rankLevel);
+        validateElderRegistration(realName, gender, birthDate);
         UserAccount user = userAccountRepository.findByMobile(mobile).orElseGet(() -> {
             UserAccount account = new UserAccount();
             account.setUserType("ELDER");
@@ -275,6 +279,7 @@ public class UnifiedAuthService {
             account.setRealName(realName);
             account.setMobile(mobile);
             account.setGender(gender);
+            account.setBirthDate(parseBirthDate(birthDate));
             account.setFormerUnit(formerUnit);
             account.setRankLevel(rankLevel);
             account.setIdCardNo(idCardNo);
@@ -289,6 +294,7 @@ public class UnifiedAuthService {
         user.setRealName(realName);
         user.setMobile(mobile);
         user.setGender(gender);
+        user.setBirthDate(parseBirthDate(birthDate));
         user.setFormerUnit(formerUnit);
         user.setRankLevel(rankLevel);
         user.setIdCardNo(idCardNo);
@@ -317,6 +323,7 @@ public class UnifiedAuthService {
                                      String smsCode,
                                      String realName,
                                      String gender,
+                                     String birthDate,
                                      String formerUnit,
                                      String rankLevel,
                                      String idCardNo,
@@ -331,7 +338,7 @@ public class UnifiedAuthService {
         String ip = sourceInfo == null ? null : sourceInfo.getRealIp();
         String userAgent = sourceInfo == null ? null : sourceInfo.getUserAgent();
         verifySmsCode(mobile, smsCode, "REGISTER");
-        validateElderRegistration(realName, gender, formerUnit, rankLevel);
+        validateElderRegistration(realName, gender, birthDate);
         ensureWechatSubjectAvailable(openid, unionid, null);
 
         UserAccount user = userAccountRepository.findByMobile(mobile).orElseGet(UserAccount::new);
@@ -348,6 +355,7 @@ public class UnifiedAuthService {
         user.setRealName(realName);
         user.setMobile(mobile);
         user.setGender(gender);
+        user.setBirthDate(parseBirthDate(birthDate));
         user.setFormerUnit(formerUnit);
         user.setRankLevel(rankLevel);
         user.setIdCardNo(idCardNo);
@@ -471,6 +479,7 @@ public class UnifiedAuthService {
                     issueInternalVerifiedCode(payload.getMobile()),
                     realName,
                     gender,
+                    birthDate,
                     formerUnit,
                     rankLevel,
                     idCardNo,
@@ -503,6 +512,19 @@ public class UnifiedAuthService {
         accessTokenBlacklistService.blacklist(accessToken);
     }
 
+    private void validateElderRegistration(String realName, String gender, String birthDate) {
+        if (realName == null || realName.isBlank()) {
+            throw new BizException("姓名不能为空");
+        }
+        if (gender == null || gender.isBlank()) {
+            throw new BizException("性别不能为空");
+        }
+        if (birthDate == null || birthDate.isBlank()) {
+            throw new BizException("出生日期不能为空");
+        }
+        parseBirthDate(birthDate);
+    }
+
     private void validateElderRegistration(String realName, String gender, String formerUnit, String rankLevel) {
         if (realName == null || realName.isBlank()) {
             throw new BizException("姓名不能为空");
@@ -515,6 +537,14 @@ public class UnifiedAuthService {
         }
         if (rankLevel == null || rankLevel.isBlank()) {
             throw new BizException("职级不能为空");
+        }
+    }
+
+    private LocalDate parseBirthDate(String birthDate) {
+        try {
+            return LocalDate.parse(birthDate);
+        } catch (RuntimeException ex) {
+            throw new BizException("出生日期格式不正确，请使用 yyyy-MM-dd");
         }
     }
 

@@ -204,14 +204,14 @@
       <view class="reminder-card">
         <view class="result-title">微信活动提醒</view>
         <view class="result-line">状态：{{activityReminderStatusText || '未开启提醒'}}</view>
-        <view class="result-line">提醒范围：已预约的今天 / 明天活动</view>
+        <view class="result-line">提醒范围：每条预约单独授权、单独推送</view>
         <button
           class="secondary-action reminder-action"
           bindtap="requestActivityReminderSubscription"
           loading="{{activityReminderLoading}}"
           disabled="{{activityReminderLoading}}"
         >
-          {{activityReminderEnabled ? '重新授权提醒' : '开启活动提醒'}}
+          开启最近预约提醒
         </button>
       </view>
 
@@ -274,6 +274,7 @@
             <view class="flow-copy">预约号 {{item.bookingNo || '--'}} · {{item.bookingStatus || '--'}}</view>
             <view class="flow-copy">{{item.startText}} - {{item.endText}}</view>
             <view class="flow-copy">{{item.venueName || '未知场地'}} · {{item.seatCount || 1}} 席</view>
+            <view class="flow-copy">提醒：{{item.reminderText || '未开启提醒'}}</view>
           </view>
           <view class="flow-actions">
             <button
@@ -284,6 +285,15 @@
               disabled="{{!item.canGenerateBookingCode}}"
             >
               预约码
+            </button>
+            <button
+              class="small-action"
+              data-id="{{item.bookingId}}"
+              bindtap="requestBookingReminderSubscription"
+              loading="{{item.reminderLoading}}"
+              disabled="{{!item.canOpenReminder || item.reminderLoading}}"
+            >
+              {{item.reminderButtonText || '开启提醒'}}
             </button>
           </view>
         </view>

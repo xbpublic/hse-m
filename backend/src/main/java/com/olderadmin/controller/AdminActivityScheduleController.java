@@ -325,6 +325,8 @@ public class AdminActivityScheduleController {
         command.setTemplateId(request.getTemplateId());
         command.setTitle(request.getTitle());
         command.setVenueId(request.getVenueId());
+        command.setTimetableTemplateId(request.getTimetableTemplateId());
+        command.setTimetableSlotId(request.getTimetableSlotId());
         command.setStartTime(request.getStartTime());
         command.setEndTime(request.getEndTime());
         command.setStartDate(request.getStartDate());
@@ -364,6 +366,8 @@ public class AdminActivityScheduleController {
         command.setBookingRuleId(request.getBookingRuleId());
         command.setTitle(request.getTitle());
         command.setVenueId(request.getVenueId());
+        command.setTimetableTemplateId(request.getTimetableTemplateId());
+        command.setTimetableSlotId(request.getTimetableSlotId());
         command.setStartDate(request.getStartDate());
         command.setEndDate(request.getEndDate());
         command.setStartClock(request.getStartClock());

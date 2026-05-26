@@ -1,0 +1,15 @@
+<view class="page">
+  <view class="nav"><view class="nav-action"></view><view class="nav-title">预约结果</view><view class="nav-action"></view></view>
+  <view class="content center">
+    <view class="success-mark">✓</view>
+    <view class="section-title">预约成功</view>
+    <view class="muted">请在预约时间到达活动中心，可在“我的预约”查看预约码。</view>
+    <oa-card>
+      <view class="info-row"><view class="info-label">资源</view><view class="info-value">{{detail.occurrenceTitle || '--'}}</view></view>
+      <view class="info-row"><view class="info-label">时间</view><view class="info-value">{{timeText}}</view></view>
+      <view class="info-row"><view class="info-label">地点</view><view class="info-value">{{detail.venueName || '--'}}</view></view>
+    </oa-card>
+    <oa-button text="查看预约详情" variant="primary" bind:tap="goDetail"></oa-button>
+    <oa-button text="返回首页" variant="secondary" bind:tap="goHome"></oa-button>
+  </view>
+</view>

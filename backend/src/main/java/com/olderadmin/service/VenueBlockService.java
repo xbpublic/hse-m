@@ -93,7 +93,7 @@ public class VenueBlockService {
             throw conflict("存在完全相同的封场记录", List.of(buildExistingBlockConflict("DUPLICATED", duplicated)));
         }
 
-        List<BlockConflictItem> conflicts = collectConflicts(venue, request.getStartTime(), request.getEndTime());
+        List<BlockConflictItem> conflicts = collectConflicts(venue, request.getStartTime(), request.getEndTime(), null);
         if (!conflicts.isEmpty()) {
             throw conflict("封场时间与现有安排冲突，请调整后再提交", conflicts);
         }
@@ -112,6 +112,58 @@ public class VenueBlockService {
         entity.setClientRequestId(clientRequestId);
 
         VenueBlock saved = venueBlockRepository.save(entity);
+        invalidateWeekCache(saved.getVenueId(), saved.getStartTime(), saved.getEndTime());
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public VenueBlockResponse update(Long id, VenueBlockRequest request) {
+        VenueBlock entity = venueBlockRepository.findById(id)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, ErrorCodes.FACILITY_VENUE_BLOCK_NOT_FOUND, "封场记录不存在"));
+        if (entity.getStatus() != null && entity.getStatus() == 0) {
+            throw new BizException(ErrorCodes.INVALID_PARAM, "已取消的封场记录不能编辑");
+        }
+
+        Venue venue = venueRepository.findById(request.getVenueId())
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, ErrorCodes.FACILITY_VENUE_NOT_FOUND, "场地不存在"));
+        validateTimeRange(request.getStartTime(), request.getEndTime());
+
+        String normalizedBlockType = request.getBlockType().trim().toUpperCase();
+        String normalizedBlockName = request.getBlockName().trim();
+        VenueBlock duplicated = venueBlockRepository
+                .findByVenueIdAndBlockTypeAndBlockNameAndStartTimeAndEndTimeAndStatus(
+                        venue.getId(),
+                        normalizedBlockType,
+                        normalizedBlockName,
+                        request.getStartTime(),
+                        request.getEndTime(),
+                        1)
+                .orElse(null);
+        if (duplicated != null && !Objects.equals(duplicated.getId(), id)) {
+            throw conflict("存在完全相同的封场记录", List.of(buildExistingBlockConflict("DUPLICATED", duplicated)));
+        }
+
+        List<BlockConflictItem> conflicts = collectConflicts(venue, request.getStartTime(), request.getEndTime(), id);
+        if (!conflicts.isEmpty()) {
+            throw conflict("封场时间与现有安排冲突，请调整后再提交", conflicts);
+        }
+
+        LocalDateTime oldStart = entity.getStartTime();
+        LocalDateTime oldEnd = entity.getEndTime();
+        Long oldVenueId = entity.getVenueId();
+
+        entity.setVenueId(venue.getId());
+        entity.setVenueName(venue.getName());
+        entity.setBuildingName(venue.getBuildingName());
+        entity.setRoomNo(venue.getRoomNo());
+        entity.setBlockType(normalizedBlockType);
+        entity.setBlockName(normalizedBlockName);
+        entity.setStartTime(request.getStartTime());
+        entity.setEndTime(request.getEndTime());
+        entity.setReason(trimToNull(request.getReason()));
+
+        VenueBlock saved = venueBlockRepository.save(entity);
+        invalidateWeekCache(oldVenueId, oldStart, oldEnd);
         invalidateWeekCache(saved.getVenueId(), saved.getStartTime(), saved.getEndTime());
         return toResponse(saved);
     }
@@ -141,10 +193,13 @@ public class VenueBlockService {
         }
     }
 
-    private List<BlockConflictItem> collectConflicts(Venue venue, LocalDateTime startTime, LocalDateTime endTime) {
+    private List<BlockConflictItem> collectConflicts(Venue venue, LocalDateTime startTime, LocalDateTime endTime, Long ignoredBlockId) {
         List<BlockConflictItem> conflicts = new ArrayList<>();
         for (VenueBlock item : venueBlockRepository.findByVenueIdAndStatusAndStartTimeLessThanAndEndTimeGreaterThan(
                 venue.getId(), 1, endTime, startTime)) {
+            if (Objects.equals(item.getId(), ignoredBlockId)) {
+                continue;
+            }
             conflicts.add(buildExistingBlockConflict("BLOCK", item));
         }
         for (ActivityOccurrence item : activityOccurrenceRepository.findByVenueIdAndOccurrenceStatusInAndStartTimeLessThanAndEndTimeGreaterThan(

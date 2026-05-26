@@ -1,0 +1,122 @@
+<view class="home-page">
+  <view class="home-stage" style="transform: translateY({{safeTopRpx}}rpx);">
+    <view class="topbar">
+      <view class="topbar-menu" bindtap="goCenter">
+        <image class="topbar-menu-icon" src="/assets/figma/home/icon-menu.svg" mode="aspectFit"></image>
+      </view>
+      <view class="topbar-title" style="right: {{capsuleAvoidRightRpx}}rpx;">{{texts.brand}}</view>
+    </view>
+
+    <view class="member-card">
+      <view class="member-row">
+        <view class="member-avatar-wrap">
+          <image wx:if="{{avatarUrl}}" class="member-avatar" src="{{avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="member-avatar-fallback">{{avatarText}}</view>
+          <view class="member-gems">
+            <image class="gem" src="/assets/figma/home/icon-diamond.svg" mode="aspectFit"></image>
+            <image class="gem" src="/assets/figma/home/icon-diamond.svg" mode="aspectFit"></image>
+            <image class="gem" src="/assets/figma/home/icon-diamond.svg" mode="aspectFit"></image>
+          </view>
+        </view>
+
+        <view class="member-info">
+          <view class="member-name">{{displayName}}</view>
+          <view class="member-status">{{memberStatusText}}</view>
+          <view class="member-id">{{memberIdText}}</view>
+        </view>
+
+        <view class="qr-area">
+          <view class="qr-shell qr-entry" bindtap="openCodeSheet">
+            <image class="qr-entry-icon" src="/assets/icons/ic-qrcode.svg" mode="aspectFit"></image>
+            <view wx:if="{{loadingCode}}" class="qr-entry-text">{{texts.loading}}</view>
+            <view wx:elif="{{identityCodeError}}" class="qr-entry-text qr-error">{{texts.retry}}</view>
+            <view wx:else class="qr-entry-text">{{texts.identityCode}}</view>
+          </view>
+          <view class="qr-label">{{texts.tapToShow}}</view>
+        </view>
+      </view>
+
+      <view class="member-expire">{{identityExpiresText}}</view>
+    </view>
+
+    <view class="notice-card" bindtap="goMessages">
+      <view class="notice-icon-wrap">
+        <image class="notice-icon" src="/assets/figma/home/icon-bell.svg" mode="aspectFit"></image>
+        <view wx:if="{{unreadCount > 0}}" class="notice-dot">{{unreadCount > 99 ? '99+' : unreadCount}}</view>
+      </view>
+      <view class="notice-copy">
+        <view class="notice-title">{{noticeTitle}}</view>
+        <view class="notice-text">{{noticeText}}</view>
+      </view>
+    </view>
+
+    <view class="reservation-section">
+      <view class="reservation-head">
+        <view class="reservation-title">{{texts.recentBookings}}</view>
+        <view class="reservation-all" bindtap="goBookings">{{texts.viewAll}}</view>
+      </view>
+
+      <scroll-view wx:if="{{bookings.length > 0}}" class="reservation-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="reservation-track">
+          <view wx:for="{{bookings}}" wx:key="bookingId" class="reservation-card" data-id="{{item.bookingId}}" bindtap="goDetail">
+            <view class="reservation-top">
+              <view class="reservation-type">
+                <image class="reservation-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <view class="reservation-name">{{item.title}}</view>
+              </view>
+              <view class="reservation-badge badge-{{item.badgeVariant}}">{{item.statusText}}</view>
+            </view>
+            <view class="reservation-venue">{{item.venueText}}</view>
+            <view class="reservation-date">{{item.dateText}}</view>
+            <view class="reservation-time">{{item.timeText}}</view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view wx:else class="reservation-empty" bindtap="goReserve">
+        <view class="empty-title">{{texts.noBookings}}</view>
+        <view class="empty-text">{{texts.reserveHint}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="home-tabbar">
+    <view class="tab-item tab-scan" bindtap="goScan">
+      <image class="tab-icon tab-icon-scan" src="/assets/figma/home/icon-scan.svg" mode="aspectFit"></image>
+      <view class="tab-text">{{texts.scan}}</view>
+    </view>
+    <view class="tab-book" bindtap="goReserve">
+      <image class="tab-book-icon" src="/assets/figma/home/icon-calendar-plus.svg" mode="aspectFit"></image>
+      <view class="tab-book-text">{{texts.reserve}}</view>
+    </view>
+    <view class="tab-item tab-profile" bindtap="goProfile">
+      <image class="tab-icon tab-icon-user" src="/assets/figma/home/icon-user.svg" mode="aspectFit"></image>
+      <view class="tab-text">{{texts.profile}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{showCodeSheet}}" class="code-mask" bindtap="closeCodeSheet">
+    <view class="code-sheet" catchtap="noop">
+      <view class="sheet-grip"></view>
+      <view class="sheet-head">
+        <view>
+          <view class="sheet-title">{{texts.identityCode}}</view>
+          <view class="sheet-subtitle">{{texts.staffHint}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeCodeSheet">{{texts.close}}</view>
+      </view>
+      <view class="sheet-qr-shell">
+        <canvas wx:if="{{identityCode.qrContent}}" canvas-id="identityQr" class="sheet-qr" style="width: {{qrCanvasSizeRpx}}rpx; height: {{qrCanvasSizeRpx}}rpx;"></canvas>
+        <view wx:elif="{{loadingCode}}" class="sheet-qr-empty">{{texts.loading}}</view>
+        <view wx:else class="sheet-qr-empty" bindtap="refreshIdentityCode">{{texts.retry}}</view>
+      </view>
+      <view class="sheet-code">{{memberIdText}}</view>
+      <view class="sheet-expire">{{identityExpiresText}}</view>
+      <view class="sheet-tip">{{texts.scanTip}}</view>
+      <view class="sheet-actions">
+        <button class="sheet-button secondary" bindtap="refreshIdentityCode">{{texts.refreshCode}}</button>
+        <button class="sheet-button primary" bindtap="closeCodeSheet">{{texts.done}}</button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1074,6 +1074,129 @@ class FacilityResourceIntegrationTest {
         assertFailureEnvelope(result, ErrorCodes.FACILITY_VENUE_BLOCK_NOT_FOUND, "封场记录不存在");
     }
 
+    @Test
+    void venueTypeReferencedByRoomCannotBeDeletedOrIdentifierChanged() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = uniqueKey();
+        String itemCode = "VT_" + unique;
+        String itemName = "测试房间类型" + unique;
+        String itemValue = "vt_" + unique.toLowerCase();
+
+        long dictionaryId = createVenueType(adminToken, itemCode, itemName, itemValue, 1);
+        long buildingId = createBuilding(adminToken, "TV" + unique, "类型保护楼栋" + unique, 1);
+        long venueId = createVenue(adminToken, buildingId, unique, "类型保护教室" + unique, itemCode);
+
+        MvcResult deleteResult = mockMvc.perform(delete("/api/dictionaries/{id}", dictionaryId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertFailureEnvelope(deleteResult, ErrorCodes.BAD_REQUEST, "该房间类型已有房间使用，不能删除；如不再新增使用，请改为停用");
+
+        MvcResult renameResult = mockMvc.perform(put("/api/dictionaries/{id}", dictionaryId)
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", itemCode,
+                                "itemName", itemName + "改名",
+                                "itemValue", itemValue,
+                                "sortNo", 30,
+                                "status", 1,
+                                "remark", "尝试改名"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertFailureEnvelope(renameResult, ErrorCodes.BAD_REQUEST, "该房间类型已有房间使用，不能修改类型编码、名称或取值；可调整排序、状态或备注");
+
+        MvcResult disableResult = mockMvc.perform(put("/api/dictionaries/{id}", dictionaryId)
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", itemCode,
+                                "itemName", itemName,
+                                "itemValue", itemValue,
+                                "sortNo", 31,
+                                "status", 0,
+                                "remark", "不再新增使用"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(disableResult);
+        JsonNode disabled = readData(disableResult);
+        assertEquals(0, disabled.get("status").asInt());
+
+        mockMvc.perform(delete("/api/venues/{id}", venueId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/dictionaries/{id}", dictionaryId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void venueTypeDictionaryShouldRejectDuplicateCodeNameOrValue() throws Exception {
+        String adminToken = loginAndGetToken("admin", "Admin@123456");
+        String unique = uniqueKey();
+        String itemCode = "DUP_" + unique;
+        String itemName = "重复类型" + unique;
+        String itemValue = "dup_" + unique.toLowerCase();
+
+        long dictionaryId = createVenueType(adminToken, itemCode, itemName, itemValue, 1);
+
+        MvcResult duplicateNameResult = mockMvc.perform(post("/api/dictionaries")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", "DUP_NAME_" + unique,
+                                "itemName", itemName,
+                                "itemValue", "dup_name_" + unique.toLowerCase(),
+                                "sortNo", 33,
+                                "status", 1,
+                                "remark", "重复名称"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertFailureEnvelope(duplicateNameResult, ErrorCodes.BAD_REQUEST, "同一字典类型下，编码、名称或取值不能重复");
+
+        MvcResult duplicateCodeResult = mockMvc.perform(post("/api/dictionaries")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", itemCode,
+                                "itemName", "重复编码类型" + unique,
+                                "itemValue", "dup_code_" + unique.toLowerCase(),
+                                "sortNo", 34,
+                                "status", 1,
+                                "remark", "重复编码"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertFailureEnvelope(duplicateCodeResult, ErrorCodes.BAD_REQUEST, "同一字典类型下，编码、名称或取值不能重复");
+
+        MvcResult duplicateValueResult = mockMvc.perform(post("/api/dictionaries")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", "DUP_VALUE_" + unique,
+                                "itemName", "重复取值类型" + unique,
+                                "itemValue", itemValue,
+                                "sortNo", 35,
+                                "status", 1,
+                                "remark", "重复取值"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertFailureEnvelope(duplicateValueResult, ErrorCodes.BAD_REQUEST, "同一字典类型下，编码、名称或取值不能重复");
+
+        mockMvc.perform(delete("/api/dictionaries/{id}", dictionaryId)
+                        .header("Authorization", bearer(adminToken)))
+                .andExpect(status().isOk());
+    }
+
     private Optional<JsonNode> findVenueByRoomNo(JsonNode records, String roomNo) {
         if (records == null || !records.isArray()) {
             return Optional.empty();
@@ -1129,6 +1252,10 @@ class FacilityResourceIntegrationTest {
     }
 
     private long createVenue(String adminToken, long buildingId, String unique, String venueName) throws Exception {
+        return createVenue(adminToken, buildingId, unique, venueName, "MULTI_ROOM");
+    }
+
+    private long createVenue(String adminToken, long buildingId, String unique, String venueName, String venueType) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/venues")
                         .header("Authorization", bearer(adminToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1139,12 +1266,31 @@ class FacilityResourceIntegrationTest {
                                 Map.entry("roomNo", "A303-" + unique),
                                 Map.entry("doorplateNo", "A303-" + unique),
                                 Map.entry("name", venueName),
-                                Map.entry("type", "MULTI_ROOM"),
+                                Map.entry("type", venueType),
                                 Map.entry("capacity", 60),
                                 Map.entry("location", "东侧活动区"),
                                 Map.entry("openTime", "08:00"),
                                 Map.entry("closeTime", "18:00"),
                                 Map.entry("supportsRecurring", 1)
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertSuccessEnvelope(result);
+        return readData(result).get("id").asLong();
+    }
+
+    private long createVenueType(String adminToken, String itemCode, String itemName, String itemValue, int sortNo) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/dictionaries")
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeCode", "VENUE_TYPE",
+                                "itemCode", itemCode,
+                                "itemName", itemName,
+                                "itemValue", itemValue,
+                                "sortNo", sortNo,
+                                "status", 1,
+                                "remark", "测试类型"
                         ))))
                 .andExpect(status().isOk())
                 .andReturn();

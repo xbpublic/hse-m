@@ -75,6 +75,7 @@ class ElderRegistrationIntegrationTest {
                                         "smsCode", code,
                                         "realName", "Test Elder Full",
                                         "gender", "MALE",
+                                        "birthDate", "1958-10-01",
                                         "formerUnit", "Former Unit A",
                                         "rankLevel", "Level A"
                                 ))))
@@ -89,6 +90,7 @@ class ElderRegistrationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn());
         assertEquals("MALE", profile.get("gender").asText());
+        assertEquals("1958-10-01", profile.get("birthDate").asText());
         assertEquals("Former Unit A", profile.get("formerUnit").asText());
         assertEquals("Level A", profile.get("rankLevel").asText());
         assertTrue(isNullOrEmpty(profile.get("idCardNo")));
@@ -105,6 +107,7 @@ class ElderRegistrationIntegrationTest {
                                 "realName", "Test Elder Full",
                                 "mobile", phone,
                                 "gender", "MALE",
+                                "birthDate", "1958-10-01",
                                 "formerUnit", "Former Unit A",
                                 "rankLevel", "Level B",
                                 "idCardNo", "320101198001011234",
@@ -317,6 +320,7 @@ class ElderRegistrationIntegrationTest {
                                 "smsCode", code,
                                 "realName", "Wechat Elder",
                                 "gender", "MALE",
+                                "birthDate", "1956-03-12",
                                 "formerUnit", "Wechat Unit",
                                 "rankLevel", "Wechat Rank",
                                 "idCardNo", idCardNo,
@@ -441,6 +445,7 @@ class ElderRegistrationIntegrationTest {
                                         "smsCode", code,
                                         "realName", realName,
                                         "gender", gender,
+                                        "birthDate", "1955-01-01",
                                         "formerUnit", formerUnit,
                                         "rankLevel", rankLevel
                                 ))))

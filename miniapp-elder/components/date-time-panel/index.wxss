@@ -1,0 +1,14 @@
+.panel {
+  border-radius: 14rpx;
+  background: #fff;
+  border: 1rpx solid #DED8C9;
+  box-shadow: 0 16rpx 44rpx rgba(14,17,64,.08);
+  padding: 28rpx;
+}
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.section-title { color: #0E1140; font-size: 32rpx; font-weight: 900; }
+.hint { color: #6F6B5F; font-size: 24rpx; }
+.date-scroll { width: 100%; margin-top: 20rpx; }
+.date-row { display: flex; gap: 16rpx; width: max-content; }
+.slots-head { margin-top: 28rpx; }
+.slot-grid { margin-top: 18rpx; display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; }

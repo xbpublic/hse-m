@@ -1,0 +1,28 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-action" bindtap="goHome">‹</view>
+    <view class="nav-title">中心介绍</view>
+    <view class="nav-action"></view>
+  </view>
+  <view class="content">
+    <view class="hero">
+      <view class="hero-title">{{info.name || '榆林老干部活动中心'}}</view>
+      <view class="hero-copy">{{info.summary}}</view>
+    </view>
+    <oa-card>
+      <view class="section-title">开放时间</view>
+      <view class="muted">{{info.openingHours}}</view>
+    </oa-card>
+    <oa-card>
+      <view class="section-title">主要资源</view>
+      <view class="grid-2" style="margin-top:20rpx;">
+        <view wx:for="{{info.resources}}" wx:key="*this" class="card" style="box-shadow:none;padding:20rpx;">{{item}}</view>
+      </view>
+    </oa-card>
+    <oa-card>
+      <view class="section-title">联系方式</view>
+      <view class="muted">地址：{{info.address || '请以现场公告为准'}}</view>
+      <view class="muted">电话：{{info.phone || '请以现场公告为准'}}</view>
+    </oa-card>
+  </view>
+</view>

@@ -1,0 +1,14 @@
+<view class="summary">
+  <view class="top">
+    <view class="avatar">{{avatarText}}</view>
+    <view>
+      <view class="name">{{profile.realName || '微信用户'}}</view>
+      <view class="state">{{profile.verifyStatus === 'APPROVED' ? '有效会员' : '访客 / 待认证'}}</view>
+    </view>
+  </view>
+  <view class="stats">
+    <view><text>{{stats.monthVisits || 0}}</text><text>本月到访</text></view>
+    <view><text>{{stats.bookingCount || 0}}</text><text>本月预约</text></view>
+    <view><text>{{stats.courseCount || 0}}</text><text>课程</text></view>
+  </view>
+</view>

@@ -1,0 +1,17 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #0E1140;
+  background: #F4F1E8;
+  border: 1rpx solid #DED8C9;
+}
+.facility, .venue { background: #EEF2FF; color: #0E1140; }
+.activity, .course { background: #FFF3E6; color: #9A4100; border-color: #FFD2A8; }
+.success { background: #EAF7EE; color: #166534; border-color: #BFE2C8; }
+.warning { background: #FFF8DB; color: #8A5A00; border-color: #F0D36B; }
+.danger { background: #FDECEC; color: #BA1A1A; border-color: #F1B8B8; }

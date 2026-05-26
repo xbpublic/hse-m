@@ -1,0 +1,76 @@
+<view class="entry-page">
+  <view class="entry-status">
+    <text class="status-time">9:41</text>
+    <view class="status-dots">
+      <view></view>
+      <view></view>
+      <view></view>
+    </view>
+  </view>
+
+  <view class="entry-nav">
+    <image class="nav-menu" src="/assets/figma/entry/menu.png" mode="aspectFit" bindtap="goCenter"></image>
+    <text class="nav-title">榆你同行</text>
+    <view class="nav-capsule">
+      <text class="capsule-dot">••</text>
+      <view class="capsule-ring"></view>
+    </view>
+  </view>
+
+  <view class="hero-card" bindtap="goCenter">
+    <view class="hero-right-panel"></view>
+    <view class="hero-pattern pattern-one"></view>
+    <view class="hero-pattern pattern-two"></view>
+    <view class="hero-pattern pattern-three"></view>
+    <view class="hero-pill">WELCOME SERVICE</view>
+    <text class="hero-title">老干部活动中心欢迎图</text>
+    <text class="hero-desc">活动中心欢迎示意图</text>
+  </view>
+
+  <view class="intro-head">
+    <text class="intro-title">先了解中心</text>
+    <view class="detail-pill" bindtap="goCenter">
+      <text>详情</text>
+      <image src="/assets/figma/entry/chevron.png" mode="aspectFit"></image>
+    </view>
+  </view>
+
+  <view class="intro-list">
+    <view class="intro-card intro-card-blue" hover-class="intro-card-pressed" bindtap="goCenter">
+      <view class="intro-accent"></view>
+      <view class="intro-icon">介</view>
+      <view class="intro-copy">
+        <text class="intro-card-title">中心概述</text>
+        <text class="intro-card-desc">查看开放时间、楼层资源、联系方式和服务说明。</text>
+      </view>
+      <image class="intro-chevron" src="/assets/figma/entry/chevron.png" mode="aspectFit"></image>
+    </view>
+
+    <view class="intro-card intro-card-blue" hover-class="intro-card-pressed" bindtap="goVisitor">
+      <view class="intro-accent"></view>
+      <view class="intro-icon">源</view>
+      <view class="intro-copy">
+        <text class="intro-card-title">浏览资源</text>
+        <text class="intro-card-desc">可查看场地、设施、课程和活动；访客可先浏览资源。</text>
+      </view>
+      <image class="intro-chevron" src="/assets/figma/entry/chevron.png" mode="aspectFit"></image>
+    </view>
+
+    <view class="intro-card intro-card-orange" hover-class="intro-card-pressed" bindtap="goCenter">
+      <view class="intro-accent"></view>
+      <view class="intro-icon">老</view>
+      <view class="intro-copy">
+        <text class="intro-card-title">适老服务</text>
+        <text class="intro-card-desc">大按钮、清楚时间、无需复杂输入。</text>
+      </view>
+      <image class="intro-chevron" src="/assets/figma/entry/chevron.png" mode="aspectFit"></image>
+    </view>
+  </view>
+
+  <view class="entry-actions">
+    <button class="primary-action" loading="{{loading}}" disabled="{{loading}}" open-type="getPhoneNumber" bindgetphonenumber="handlePhone">注册成为会员</button>
+    <button class="secondary-action" bindtap="goVisitor">先随便看看</button>
+  </view>
+
+  <text wx:if="{{error}}" class="entry-error">{{error}}</text>
+</view>

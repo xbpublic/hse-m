@@ -8,6 +8,8 @@ import com.olderadmin.model.CertificateType;
 import com.olderadmin.model.DataDictionary;
 import com.olderadmin.model.Department;
 import com.olderadmin.model.AuthPolicy;
+import com.olderadmin.model.ActivityTimetableSlot;
+import com.olderadmin.model.ActivityTimetableTemplate;
 import com.olderadmin.model.MenuConfig;
 import com.olderadmin.model.Notification;
 import com.olderadmin.model.Position;
@@ -20,6 +22,8 @@ import com.olderadmin.model.RolePermission;
 import com.olderadmin.model.Venue;
 import com.olderadmin.repository.AdminUserRepository;
 import com.olderadmin.repository.AuthPolicyRepository;
+import com.olderadmin.repository.ActivityTimetableSlotRepository;
+import com.olderadmin.repository.ActivityTimetableTemplateRepository;
 import com.olderadmin.repository.BannerRepository;
 import com.olderadmin.repository.CertificateApplicationRepository;
 import com.olderadmin.repository.CertificateRuleRepository;
@@ -42,6 +46,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 @Component
@@ -50,6 +55,8 @@ public class DataInitializer implements CommandLineRunner {
 
     private final AdminUserRepository adminUserRepository;
     private final VenueRepository venueRepository;
+    private final ActivityTimetableTemplateRepository activityTimetableTemplateRepository;
+    private final ActivityTimetableSlotRepository activityTimetableSlotRepository;
     private final CertificateTypeRepository certificateTypeRepository;
     private final DataDictionaryRepository dataDictionaryRepository;
     private final AuthPolicyRepository authPolicyRepository;
@@ -166,6 +173,8 @@ public class DataInitializer implements CommandLineRunner {
             venueRepository.save(v4);
         }
 
+        seedActivityTimetableTemplates();
+
         if (certificateTypeRepository.count() == 0) {
             CertificateType t = new CertificateType();
             t.setName("老干部活动证");
@@ -222,6 +231,7 @@ public class DataInitializer implements CommandLineRunner {
             createDictionary("CERT_STATUS", "APPROVED", "已通过", "APPROVED", 2, "证件申请审核通过");
             createDictionary("CERT_STATUS", "REJECTED", "已驳回", "REJECTED", 3, "证件申请驳回");
         }
+        seedVenueTypeDictionaries();
 
         if (departmentRepository.count() == 0) {
             createDepartment("OFFICE", "综合办公室", "李主任", "13800001001", "负责统筹协调、发文与制度管理");
@@ -351,6 +361,43 @@ public class DataInitializer implements CommandLineRunner {
             reservation.setRejectReason("同类活动时间冲突");
         }
         reservationRepository.save(reservation);
+    }
+
+    private void seedActivityTimetableTemplates() {
+        ActivityTimetableTemplate standard = activityTimetableTemplateRepository.findByTemplateCode("STD_DAY_6").orElse(null);
+        if (standard == null) {
+            standard = new ActivityTimetableTemplate();
+            standard.setTemplateCode("STD_DAY_6");
+            standard.setTemplateName("老干部中心标准课表");
+            standard.setStatus("ENABLED");
+            standard.setDescription("每日通用，上午三节、下午三节");
+            standard = activityTimetableTemplateRepository.save(standard);
+        }
+        if (activityTimetableSlotRepository.findByTemplateIdOrderBySortOrderAscIdAsc(standard.getId()).isEmpty()) {
+            createTimetableSlot(standard.getId(), "上午", "第一节", "08:30", "09:30", 1);
+            createTimetableSlot(standard.getId(), "上午", "第二节", "09:30", "10:30", 2);
+            createTimetableSlot(standard.getId(), "上午", "第三节", "10:30", "11:30", 3);
+            createTimetableSlot(standard.getId(), "下午", "第四节", "14:30", "15:30", 4);
+            createTimetableSlot(standard.getId(), "下午", "第五节", "15:30", "16:30", 5);
+            createTimetableSlot(standard.getId(), "下午", "第六节", "16:30", "17:30", 6);
+        }
+    }
+
+    private void createTimetableSlot(Long templateId,
+                                     String periodName,
+                                     String slotName,
+                                     String startClock,
+                                     String endClock,
+                                     int sortOrder) {
+        ActivityTimetableSlot slot = new ActivityTimetableSlot();
+        slot.setTemplateId(templateId);
+        slot.setPeriodName(periodName);
+        slot.setSlotName(slotName);
+        slot.setStartClock(LocalTime.parse(startClock));
+        slot.setEndClock(LocalTime.parse(endClock));
+        slot.setSortOrder(sortOrder);
+        slot.setStatus("ENABLED");
+        activityTimetableSlotRepository.save(slot);
     }
 
     private void createDemoElderUserIfAbsent(String username, String realName, String phone) {
@@ -493,6 +540,30 @@ public class DataInitializer implements CommandLineRunner {
         item.setSortNo(sortNo);
         item.setRemark(remark);
         dataDictionaryRepository.save(item);
+    }
+
+    private void seedVenueTypeDictionaries() {
+        ensureDictionary("VENUE_TYPE", "DANCE", "舞蹈", "dance", 1, "舞蹈、形体课程和团体排练场地");
+        ensureDictionary("VENUE_TYPE", "MULTI_ROOM", "多功能", "multi_room", 2, "综合活动、排练和临时教学空间");
+        ensureDictionary("VENUE_TYPE", "LECTURE", "讲座培训", "lecture", 3, "讲座、培训、课堂类场地");
+        ensureDictionary("VENUE_TYPE", "OFFICE_SERVICE", "办公服务", "office_service", 4, "接待、办公、服务窗口相关空间");
+        ensureDictionary("VENUE_TYPE", "CULTURE_SPORT", "文体活动", "culture_sport", 5, "文体活动和日常兴趣小组空间");
+        ensureDictionary("VENUE_TYPE", "MEETING_STUDY", "会议学习", "meeting_study", 6, "会议、学习、研讨类场地");
+        ensureDictionary("VENUE_TYPE", "CATERING_LOGISTICS", "餐饮后勤", "catering_logistics", 7, "餐饮、后勤和辅助服务空间");
+        ensureDictionary("VENUE_TYPE", "PAINTING_STUDY", "书画学习", "painting_study", 8, "书画、手工和静态学习空间");
+        ensureDictionary("VENUE_TYPE", "EXHIBITION_EXPERIENCE", "展示体验", "exhibition_experience", 9, "展示、体验和互动参观空间");
+        ensureDictionary("VENUE_TYPE", "HEALTH_SERVICE", "保健服务", "health_service", 10, "保健、康复和健康服务空间");
+        ensureDictionary("VENUE_TYPE", "PUBLIC_SPACE", "公共空间", "public_space", 11, "公共通行、等候和共享空间");
+        ensureDictionary("VENUE_TYPE", "RESERVED_SPACE", "预留空间", "reserved_space", 12, "暂未明确用途或预留扩展空间");
+        ensureDictionary("VENUE_TYPE", "STORAGE_LOGISTICS", "库房后勤", "storage_logistics", 13, "库房、仓储和后勤保障空间");
+    }
+
+    private void ensureDictionary(String typeCode, String itemCode, String itemName, String itemValue, int sortNo, String remark) {
+        boolean exists = dataDictionaryRepository.findAll().stream()
+                .anyMatch(item -> typeCode.equals(item.getTypeCode()) && itemCode.equals(item.getItemCode()));
+        if (!exists) {
+            createDictionary(typeCode, itemCode, itemName, itemValue, sortNo, remark);
+        }
     }
 
     private void syncAdminUsersToUnifiedAccount() {

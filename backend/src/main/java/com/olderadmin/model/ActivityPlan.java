@@ -66,6 +66,24 @@ public class ActivityPlan extends BaseEntity {
     @Column(length = 80)
     private String bookingRuleName;
 
+    @Column
+    private Long timetableTemplateId;
+
+    @Column(length = 40)
+    private String timetableTemplateCode;
+
+    @Column(length = 100)
+    private String timetableTemplateName;
+
+    @Column
+    private Long timetableSlotId;
+
+    @Column(length = 40)
+    private String timetableSlotPeriod;
+
+    @Column(length = 80)
+    private String timetableSlotName;
+
     @Column(nullable = false)
     private LocalDate startDate;
 

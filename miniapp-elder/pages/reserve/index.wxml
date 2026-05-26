@@ -1,0 +1,24 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-action"></view>
+    <view class="nav-title">预约</view>
+    <view class="nav-action" bindtap="goCourse">课</view>
+  </view>
+  <view class="content">
+    <oa-card wx:if="{{visitor}}" variant="highlight">
+      <view class="section-title">访客浏览</view>
+      <view class="muted">可查看资源，提交预约前需要注册成为正式会员。</view>
+    </oa-card>
+    <scroll-view scroll-x show-scrollbar="false">
+      <view style="display:flex;gap:18rpx;width:max-content;">
+        <resource-main-card wx:for="{{resources}}" wx:key="occurrenceId" item="{{item}}" active="{{selected.occurrenceId === item.occurrenceId}}" bind:select="selectSlot"></resource-main-card>
+      </view>
+    </scroll-view>
+    <oa-button text="课程报名直达" variant="ghost" bind:tap="goCourse"></oa-button>
+    <date-time-panel dates="{{dates}}" selected-date="{{selectedDate}}" slots="{{slots}}" selected-occurrence-id="{{selected.occurrenceId}}" bind:datechange="changeDate" bind:slotchange="selectSlot"></date-time-panel>
+    <oa-empty-state wx:if="{{!loading && slots.length === 0}}" title="暂无可预约时段" description="当前日期暂无可展示资源，请切换日期或稍后再试。"></oa-empty-state>
+    <view wx:if="{{selected}}" class="card">已选择：{{selected.title}} / {{selected.timeText}}</view>
+    <view class="fixed-space"></view>
+  </view>
+  <bottom-actions primary-text="{{visitor ? '注册会员以完成预约' : '确认预约'}}" secondary-text="返回首页" loading="{{submitting}}" disabled="{{!selected}}" bind:primary="submit" bind:secondary="goHome"></bottom-actions>
+</view>

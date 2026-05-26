@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 public interface WechatSubscriptionSendLogRepository extends JpaRepository<WechatSubscriptionSendLog, Long>, JpaSpecificationExecutor<WechatSubscriptionSendLog> {
-    Optional<WechatSubscriptionSendLog> findByBatchKeyAndUserIdAndTemplateId(String batchKey, Long userId, String templateId);
+    Optional<WechatSubscriptionSendLog> findByBatchKeyAndBookingIdAndTemplateId(String batchKey, Long bookingId, String templateId);
+
+    boolean existsByBookingIdAndTemplateIdAndSendStatus(Long bookingId, String templateId, String sendStatus);
 
     long countByBatchKeyAndSendStatus(String batchKey, String sendStatus);
 

@@ -43,7 +43,7 @@ app:
         today-cron: ${OLDERADMIN_WECHAT_SUBSCRIBE_TODAY_CRON:0 30 8 * * ?}
         tomorrow-cron: ${OLDERADMIN_WECHAT_SUBSCRIBE_TOMORROW_CRON:0 0 18 * * ?}
         zone-id: Asia/Shanghai
-        page: ${OLDERADMIN_WECHAT_SUBSCRIBE_PAGE:pages/auth/index}
+        page: ${OLDERADMIN_WECHAT_SUBSCRIBE_PAGE:pages/profile/reservations}
         miniprogram-state: ${OLDERADMIN_WECHAT_SUBSCRIBE_STATE:formal}
         lang: zh_CN
         activity-field: ${OLDERADMIN_WECHAT_SUBSCRIBE_ACTIVITY_FIELD:thing1}

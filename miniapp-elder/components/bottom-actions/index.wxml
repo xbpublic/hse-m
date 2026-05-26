@@ -1,0 +1,4 @@
+<view class="bar">
+  <oa-button wx:if="{{secondaryText}}" text="{{secondaryText}}" variant="secondary" bind:tap="secondary"></oa-button>
+  <oa-button text="{{primaryText}}" variant="primary" loading="{{loading}}" disabled="{{disabled}}" bind:tap="primary"></oa-button>
+</view>

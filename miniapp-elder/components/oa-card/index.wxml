@@ -1,0 +1,3 @@
+<view class="oa-card {{variant}}">
+  <slot></slot>
+</view>

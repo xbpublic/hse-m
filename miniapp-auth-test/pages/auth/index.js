@@ -31,6 +31,7 @@ Page({
     bookingSeatCount: 1,
     bookingSubmitting: false,
     bookingCodeLoadingId: '',
+    reminderBookingLoadingId: '',
     identityCodeLoading: false,
     activityReminderTemplateId: ACTIVITY_REMINDER_TEMPLATE_ID,
     activityReminderLoading: false,
@@ -427,7 +428,11 @@ Page({
         bookedText: this.formatDateTime(item.bookedAt),
         checkedInText: this.formatDateTime(item.checkInAt),
         canGenerateBookingCode: item.bookingStatus === 'BOOKED',
-        codeLoading: Number(item.bookingId) === Number(this.data.bookingCodeLoadingId)
+        canOpenReminder: item.bookingStatus === 'BOOKED' && item.reminderStatus !== 'SENT',
+        reminderButtonText: item.reminderStatus === 'ENABLED' ? '重新授权提醒' : '开启提醒',
+        reminderText: item.reminderStatusText || '未开启提醒',
+        codeLoading: Number(item.bookingId) === Number(this.data.bookingCodeLoadingId),
+        reminderLoading: Number(item.bookingId) === Number(this.data.reminderBookingLoadingId)
       }))
     })
   },
@@ -466,7 +471,25 @@ Page({
   },
 
   requestActivityReminderSubscription() {
+    const firstBooking = this.data.myBookings.find((item) => item.canOpenReminder)
+    if (!firstBooking) {
+      wx.showToast({ title: '请先预约活动', icon: 'none' })
+      return
+    }
+    this.requestBookingReminderSubscriptionById(firstBooking.bookingId, false)
+  },
+
+  requestBookingReminderSubscription(event) {
+    const bookingId = Number(event.currentTarget.dataset.id)
+    this.requestBookingReminderSubscriptionById(bookingId, false)
+  },
+
+  requestBookingReminderSubscriptionById(bookingId, silent) {
     if (this.data.activityReminderLoading) {
+      return
+    }
+    if (!bookingId) {
+      wx.showToast({ title: '缺少预约ID', icon: 'none' })
       return
     }
     if (!wx.requestSubscribeMessage) {
@@ -476,35 +499,40 @@ Page({
     const templateId = this.data.activityReminderTemplateId || ACTIVITY_REMINDER_TEMPLATE_ID
     this.setData({
       activityReminderLoading: true,
+      reminderBookingLoadingId: bookingId,
       lastError: '',
-      statusText: '正在请求活动提醒授权'
+      statusText: silent ? this.data.statusText : '正在请求本次预约提醒授权'
     })
+    this.syncReminderLoading(bookingId)
     wx.requestSubscribeMessage({
       tmplIds: [templateId],
       success: async (res) => {
         const authStatus = res[templateId] || 'UNKNOWN'
-        await this.saveReminderSubscriptionStatus(templateId, authStatus, res)
+        const status = await this.saveBookingReminderSubscriptionStatus(bookingId, templateId, authStatus, res)
         const normalized = String(authStatus).toLowerCase()
         if (normalized === 'accept') {
-          wx.showToast({ title: '已开启提醒', icon: 'success' })
-          this.setData({ statusText: '活动提醒已开启' })
+          wx.showToast({ title: status && status.immediateSendStatus === 'SENT' ? '提醒已发送' : '已开启提醒', icon: 'success' })
+          this.setData({ statusText: status && status.immediateSendStatus === 'SENT' ? '本次预约提醒已立即发送' : '本次预约提醒已开启' })
         } else if (normalized === 'reject') {
           wx.showToast({ title: '已拒绝提醒，可稍后再开', icon: 'none' })
-          this.setData({ statusText: '活动提醒未开启' })
+          this.setData({ statusText: '本次预约提醒未开启' })
         } else {
           wx.showToast({ title: '授权状态已记录', icon: 'none' })
-          this.setData({ statusText: '活动提醒授权状态已记录' })
+          this.setData({ statusText: '本次预约提醒授权状态已记录' })
         }
+        await this.loadMyBookings()
       },
       fail: async (err) => {
         try {
-          await this.saveReminderSubscriptionStatus(templateId, 'SYSTEM_ERROR', err)
+          await this.saveBookingReminderSubscriptionStatus(bookingId, templateId, 'SYSTEM_ERROR', err)
+          await this.loadMyBookings()
         } catch (saveError) {
         }
         this.setData({ lastError: err.errMsg || '订阅消息授权失败。' })
       },
       complete: () => {
-        this.setData({ activityReminderLoading: false })
+        this.setData({ activityReminderLoading: false, reminderBookingLoadingId: '' })
+        this.syncReminderLoading('')
       }
     })
   },
@@ -521,6 +549,26 @@ Page({
       }
     })
     this.applyReminderSubscriptionStatus(payload.data || {})
+  },
+
+  async saveBookingReminderSubscriptionStatus(bookingId, templateId, authStatus, rawResult) {
+    const payload = await this.request({
+      url: `/api/user/activity-bookings/${bookingId}/reminder-subscription`,
+      auth: true,
+      data: {
+        templateId,
+        authStatus,
+        source: 'miniapp-auth-test',
+        rawResult: this.safeStringify(rawResult)
+      }
+    })
+    this.applyReminderSubscriptionStatus({
+      templateId,
+      authStatus,
+      enabled: String(authStatus || '').toUpperCase() === 'ACCEPT',
+      wechatSubscribeEnabled: true
+    })
+    return payload.data || {}
   },
 
   handleSeatCountInput(event) {
@@ -568,10 +616,11 @@ Page({
       const result = payload.data || {}
       this.setData({
         latestBookingResult: result,
-        statusText: this.data.activityReminderEnabled
-          ? `预约已提交：${result.bookingStatus || 'UNKNOWN'}`
-          : `预约已提交：${result.bookingStatus || 'UNKNOWN'}，可点击开启活动提醒`
+        statusText: `预约已提交：${result.bookingStatus || 'UNKNOWN'}`
       })
+      if (result.bookingId && result.bookingStatus === 'BOOKED') {
+        await this.requestBookingReminderSubscriptionById(result.bookingId, true)
+      }
       await this.loadPortalData()
       if (result.bookingId && result.bookingStatus === 'BOOKED') {
         await this.loadBookingCodeById(result.bookingId, true)
@@ -626,6 +675,15 @@ Page({
     this.setData({
       myBookings: this.data.myBookings.map((item) => Object.assign({}, item, {
         codeLoading: !!bookingId && Number(item.bookingId) === targetId
+      }))
+    })
+  },
+
+  syncReminderLoading(bookingId) {
+    const targetId = Number(bookingId)
+    this.setData({
+      myBookings: this.data.myBookings.map((item) => Object.assign({}, item, {
+        reminderLoading: !!bookingId && Number(item.bookingId) === targetId
       }))
     })
   },

@@ -41,9 +41,10 @@ public class AdminActivityReminderController {
                                                                          @RequestParam(required = false) String reminderDate,
                                                                          @RequestParam(required = false) String reminderType,
                                                                          @RequestParam(required = false) String sendStatus,
-                                                                         @RequestParam(required = false) Long userId) {
+                                                                         @RequestParam(required = false) Long userId,
+                                                                         @RequestParam(required = false) Long bookingId) {
         Pageable pageable = PageRequest.of(Math.max(page, 1) - 1, Math.max(size, 1), Sort.by(Sort.Direction.DESC, "id"));
-        Page<WechatSubscriptionSendLog> records = sendLogRepository.findAll(buildSpecification(reminderDate, reminderType, sendStatus, userId), pageable);
+        Page<WechatSubscriptionSendLog> records = sendLogRepository.findAll(buildSpecification(reminderDate, reminderType, sendStatus, userId, bookingId), pageable);
         return ApiResponse.ok(PageResponse.from(records));
     }
 
@@ -60,7 +61,8 @@ public class AdminActivityReminderController {
     private Specification<WechatSubscriptionSendLog> buildSpecification(String reminderDate,
                                                                         String reminderType,
                                                                         String sendStatus,
-                                                                        Long userId) {
+                                                                        Long userId,
+                                                                        Long bookingId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (StringUtils.hasText(reminderDate)) {
@@ -74,6 +76,9 @@ public class AdminActivityReminderController {
             }
             if (userId != null) {
                 predicates.add(cb.equal(root.get("userId"), userId));
+            }
+            if (bookingId != null) {
+                predicates.add(cb.equal(root.get("bookingId"), bookingId));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

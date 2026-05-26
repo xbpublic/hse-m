@@ -1,0 +1,10 @@
+<view wx:if="{{visible}}" class="mask">
+  <view class="dialog {{variant}}">
+    <view class="title">{{title}}</view>
+    <view class="content">{{content}}</view>
+    <view class="actions">
+      <button class="cancel" bindtap="cancel">{{cancelText}}</button>
+      <button class="confirm" bindtap="confirm">{{confirmText}}</button>
+    </view>
+  </view>
+</view>

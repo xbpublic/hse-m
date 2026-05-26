@@ -1,0 +1,18 @@
+.date {
+  width: 112rpx;
+  min-height: 96rpx;
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1rpx solid #DED8C9;
+  color: #0E1140;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+.sub { margin-top: 4rpx; color: #6F6B5F; font-size: 22rpx; }
+.selected { background: #0E1140; color: #fff; border-color: #0E1140; }
+.selected .sub { color: rgba(255,255,255,.72); }
+.disabled { opacity: .45; }

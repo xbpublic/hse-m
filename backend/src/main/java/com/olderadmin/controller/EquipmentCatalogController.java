@@ -9,8 +9,11 @@ import com.olderadmin.dto.facility.EquipmentCatalogQuery;
 import com.olderadmin.dto.facility.EquipmentCatalogRequest;
 import com.olderadmin.exception.BizException;
 import com.olderadmin.model.EquipmentCatalog;
+import com.olderadmin.model.Venue;
+import com.olderadmin.model.VenueEquipment;
 import com.olderadmin.repository.EquipmentCatalogRepository;
 import com.olderadmin.repository.VenueEquipmentRepository;
+import com.olderadmin.repository.VenueRepository;
 import com.olderadmin.security.SecurityUtils;
 import com.olderadmin.service.ApiIdempotencyService;
 import com.olderadmin.service.OperationLogService;
@@ -30,8 +33,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Validated
 @RestController
@@ -41,26 +48,44 @@ public class EquipmentCatalogController {
 
     private final EquipmentCatalogRepository equipmentCatalogRepository;
     private final VenueEquipmentRepository venueEquipmentRepository;
+    private final VenueRepository venueRepository;
     private final ApiIdempotencyService apiIdempotencyService;
     private final OperationLogService operationLogService;
     private final RequestSourceResolver requestSourceResolver;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR')")
-    public ApiResponse<PageResponse<EquipmentCatalog>> list(@Valid @ModelAttribute EquipmentCatalogQuery query) {
-        String keyword = safeText(query.getKeyword());
-        String equipmentCategory = safeText(query.getEquipmentCategory());
+    public ApiResponse<PageResponse<EquipmentCatalogResponse>> list(@Valid @ModelAttribute EquipmentCatalogQuery query) {
+        Map<Long, List<String>> venueNameMap = buildVenueNameMap();
         List<EquipmentCatalog> filtered = equipmentCatalogRepository.findAll().stream()
-                .filter(item -> keyword.isBlank()
-                        || contains(item.getEquipmentCode(), keyword)
-                        || contains(item.getEquipmentName(), keyword)
-                        || contains(item.getDescription(), keyword))
-                .filter(item -> equipmentCategory.isBlank()
-                        || equipmentCategory.equalsIgnoreCase(item.getEquipmentCategory()))
-                .filter(item -> query.getStatus() == null || query.getStatus().equals(item.getStatus()))
+                .filter(item -> matchesBaseFilters(item, query))
+                .filter(item -> matchesActionFilters(item, query))
                 .sorted(Comparator.comparing(EquipmentCatalog::getId).reversed())
                 .toList();
-        return ApiResponse.ok(paginate(filtered, query.currentPage(), query.currentPageSize()));
+        List<EquipmentCatalogResponse> rows = filtered.stream()
+                .map(item -> EquipmentCatalogResponse.from(item, venueNameMap.getOrDefault(item.getId(), List.of())))
+                .toList();
+        return ApiResponse.ok(paginate(rows, query.currentPage(), query.currentPageSize()));
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR')")
+    public ApiResponse<EquipmentCatalogSummaryResponse> summary(@Valid @ModelAttribute EquipmentCatalogQuery query) {
+        List<EquipmentCatalog> baseFiltered = equipmentCatalogRepository.findAll().stream()
+                .filter(item -> matchesBaseFilters(item, query))
+                .toList();
+        EquipmentCatalogSummaryResponse summary = new EquipmentCatalogSummaryResponse();
+        summary.setTotal(baseFiltered.size());
+        summary.setEnabledCount(countByFlag(baseFiltered, EquipmentCatalog::getStatus, 1));
+        summary.setDisabledCount(countByFlag(baseFiltered, EquipmentCatalog::getStatus, 0));
+        summary.setReservableCount(countByFlag(baseFiltered, EquipmentCatalog::getReservableFlag, 1));
+        summary.setConflictCount(countByFlag(baseFiltered, EquipmentCatalog::getConflictFlag, 1));
+        summary.setCategoryCount((int) baseFiltered.stream()
+                .map(EquipmentCatalog::getEquipmentCategory)
+                .filter(value -> value != null && !value.isBlank())
+                .distinct()
+                .count());
+        return ApiResponse.ok(summary);
     }
 
     @PostMapping
@@ -161,16 +186,107 @@ public class EquipmentCatalogController {
         return text != null && text.toLowerCase().contains(keyword.toLowerCase());
     }
 
-    private PageResponse<EquipmentCatalog> paginate(List<EquipmentCatalog> source, int page, int pageSize) {
+    private Map<Long, List<String>> buildVenueNameMap() {
+        Map<Long, String> venueNames = new HashMap<>();
+        for (Venue venue : venueRepository.findAll()) {
+            venueNames.put(venue.getId(), venue.getName());
+        }
+        Map<Long, List<String>> result = new HashMap<>();
+        for (VenueEquipment relation : venueEquipmentRepository.findAll()) {
+            if (relation.getQuantityTotal() == null || relation.getQuantityTotal() <= 0) {
+                continue;
+            }
+            String venueName = venueNames.get(relation.getVenueId());
+            if (venueName == null || venueName.isBlank()) {
+                continue;
+            }
+            result.computeIfAbsent(relation.getEquipmentId(), key -> new ArrayList<>()).add(venueName);
+        }
+        result.values().forEach(names -> names.sort(String::compareTo));
+        return result;
+    }
+
+    private boolean matchesBaseFilters(EquipmentCatalog item, EquipmentCatalogQuery query) {
+        String keyword = safeText(query.getKeyword());
+        String equipmentCategory = safeText(query.getEquipmentCategory());
+        LocalDateTime createdStart = query.getCreatedStart() == null ? null : query.getCreatedStart().atStartOfDay();
+        LocalDateTime createdEnd = query.getCreatedEnd() == null ? null : query.getCreatedEnd().plusDays(1).atStartOfDay();
+        return (keyword.isBlank()
+                || contains(item.getEquipmentCode(), keyword)
+                || contains(item.getEquipmentName(), keyword)
+                || contains(item.getDescription(), keyword))
+                && (equipmentCategory.isBlank() || equipmentCategory.equalsIgnoreCase(item.getEquipmentCategory()))
+                && (createdStart == null || !item.getCreatedAt().isBefore(createdStart))
+                && (createdEnd == null || item.getCreatedAt().isBefore(createdEnd));
+    }
+
+    private boolean matchesActionFilters(EquipmentCatalog item, EquipmentCatalogQuery query) {
+        return (query.getStatus() == null || query.getStatus().equals(item.getStatus()))
+                && (query.getReservableFlag() == null || query.getReservableFlag().equals(item.getReservableFlag()))
+                && (query.getConflictFlag() == null || query.getConflictFlag().equals(item.getConflictFlag()));
+    }
+
+    private int countByFlag(List<EquipmentCatalog> source, java.util.function.Function<EquipmentCatalog, Integer> getter, int expected) {
+        return (int) source.stream()
+                .filter(item -> getter.apply(item) != null && getter.apply(item) == expected)
+                .count();
+    }
+
+    private <T> PageResponse<T> paginate(List<T> source, int page, int pageSize) {
         int fromIndex = Math.max((page - 1) * pageSize, 0);
         int toIndex = Math.min(fromIndex + pageSize, source.size());
-        List<EquipmentCatalog> records = fromIndex >= source.size() ? List.of() : source.subList(fromIndex, toIndex);
-        return PageResponse.<EquipmentCatalog>builder()
+        List<T> records = fromIndex >= source.size() ? List.of() : source.subList(fromIndex, toIndex);
+        return PageResponse.<T>builder()
                 .records(records)
                 .total(source.size())
                 .page(page)
                 .size(pageSize)
                 .pageSize(pageSize)
                 .build();
+    }
+
+    @lombok.Data
+    public static class EquipmentCatalogResponse {
+        private Long id;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+        private String equipmentCode;
+        private String equipmentName;
+        private String equipmentCategory;
+        private String unitName;
+        private Integer reservableFlag;
+        private Integer conflictFlag;
+        private Integer status;
+        private String description;
+        private List<String> venueNames = List.of();
+        private Integer venueCount = 0;
+
+        public static EquipmentCatalogResponse from(EquipmentCatalog entity, List<String> venueNames) {
+            EquipmentCatalogResponse response = new EquipmentCatalogResponse();
+            response.setId(entity.getId());
+            response.setCreatedAt(entity.getCreatedAt());
+            response.setUpdatedAt(entity.getUpdatedAt());
+            response.setEquipmentCode(entity.getEquipmentCode());
+            response.setEquipmentName(entity.getEquipmentName());
+            response.setEquipmentCategory(entity.getEquipmentCategory());
+            response.setUnitName(entity.getUnitName());
+            response.setReservableFlag(entity.getReservableFlag());
+            response.setConflictFlag(entity.getConflictFlag());
+            response.setStatus(entity.getStatus());
+            response.setDescription(entity.getDescription());
+            response.setVenueNames(venueNames == null ? List.of() : venueNames);
+            response.setVenueCount(response.getVenueNames().size());
+            return response;
+        }
+    }
+
+    @lombok.Data
+    public static class EquipmentCatalogSummaryResponse {
+        private int total;
+        private int enabledCount;
+        private int disabledCount;
+        private int reservableCount;
+        private int conflictCount;
+        private int categoryCount;
     }
 }

@@ -1,0 +1,6 @@
+<view class="empty {{variant}}">
+  <view class="mark"></view>
+  <view class="title">{{title}}</view>
+  <view class="desc">{{description}}</view>
+  <slot></slot>
+</view>

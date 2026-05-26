@@ -9,6 +9,8 @@ import java.util.List;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
     long countByStatus(String status);
 
+    long countByStartTimeBetween(LocalDateTime start, LocalDateTime end);
+
     List<Reservation> findByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
 
     List<Reservation> findByVenueIdAndStartTimeBetweenOrderByStartTimeAsc(Long venueId, LocalDateTime start, LocalDateTime end);

@@ -1,0 +1,18 @@
+<view class="panel">
+  <view class="section-head">
+    <view class="section-title">选择日期</view>
+    <view class="hint">7 天可选</view>
+  </view>
+  <scroll-view scroll-x class="date-scroll" show-scrollbar="false">
+    <view class="date-row">
+      <oa-date-button wx:for="{{dates}}" wx:key="date" label="{{item.label}}" sub-label="{{item.subLabel}}" value="{{item.date}}" selected="{{selectedDate === item.date}}" disabled="{{item.disabled}}" bind:change="changeDate"></oa-date-button>
+    </view>
+  </scroll-view>
+  <view class="section-head slots-head">
+    <view class="section-title">选择时段</view>
+    <view class="hint">上午/下午合并显示</view>
+  </view>
+  <view class="slot-grid">
+    <oa-time-slot wx:for="{{slots}}" wx:key="occurrenceId" time="{{item.timeLabel}}" text="{{item.stateText}}" state="{{item.state}}" value="{{item}}" bind:change="changeSlot"></oa-time-slot>
+  </view>
+</view>

@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "oa-date-button": "/components/oa-date-button/index",
+    "oa-time-slot": "/components/oa-time-slot/index"
+  }
+}

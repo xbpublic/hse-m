@@ -1,0 +1,15 @@
+<view class="page">
+  <view class="nav"><view class="nav-action"></view><view class="nav-title">扫一扫</view><view class="nav-action"></view></view>
+  <view class="content">
+    <view class="hero">
+      <view class="hero-title">扫一扫</view>
+      <view class="hero-copy">可扫描中心介绍码、资源信息码、课程信息码。签到请出示身份码或预约码给工作人员核验。</view>
+    </view>
+    <oa-card>
+      <view style="height:420rpx;border:2rpx dashed #DED8C9;border-radius:16rpx;display:flex;align-items:center;justify-content:center;color:#6F6B5F;">扫码区域</view>
+    </oa-card>
+    <oa-button text="打开相机扫码" variant="primary" bind:tap="scan"></oa-button>
+    <oa-button text="查看扫码兜底结果" variant="secondary" bind:tap="simulate"></oa-button>
+    <view wx:if="{{error}}" class="danger-text">{{error}}</view>
+  </view>
+</view>

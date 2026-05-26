@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "oa-button": "/components/oa-button/index"
+  }
+}

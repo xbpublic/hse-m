@@ -1,0 +1,7 @@
+{
+  "component": true,
+  "usingComponents": {
+    "oa-status-tag": "/components/oa-status-tag/index",
+    "oa-quota-tag": "/components/oa-quota-tag/index"
+  }
+}

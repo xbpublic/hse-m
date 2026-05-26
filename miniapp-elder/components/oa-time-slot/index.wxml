@@ -1,0 +1,4 @@
+<button class="slot {{state}}" bindtap="handleTap">
+  <text class="time">{{time}}</text>
+  <text class="state-text">{{text}}</text>
+</button>

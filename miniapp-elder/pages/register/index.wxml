@@ -1,0 +1,19 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-action" bindtap="goBack">‹</view>
+    <view class="nav-title">会员认证</view>
+    <view class="nav-action"></view>
+  </view>
+  <view class="content center">
+    <view class="hero">
+      <view class="hero-title">成为正式会员</view>
+      <view class="hero-copy">完成微信手机号授权和基础资料后，可预约中心资源并接收活动提醒。</view>
+    </view>
+    <oa-card>
+      <view class="section-title">需要完成</view>
+      <view class="muted" style="text-align:left;margin-top:16rpx;">1. 微信手机号授权<br/>2. 填写姓名、性别、出生日期<br/>3. 提交资料等待审核</view>
+    </oa-card>
+    <oa-button text="开始填写" variant="primary" bind:tap="goForm"></oa-button>
+    <oa-button text="暂不注册，先浏览" variant="secondary" bind:tap="goHome"></oa-button>
+  </view>
+</view>

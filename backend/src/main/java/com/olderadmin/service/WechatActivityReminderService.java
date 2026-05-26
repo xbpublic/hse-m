@@ -7,11 +7,13 @@ import com.olderadmin.exception.BizException;
 import com.olderadmin.model.ActivityBooking;
 import com.olderadmin.model.UserAccount;
 import com.olderadmin.model.UserAuthBinding;
+import com.olderadmin.model.WechatBookingReminderPreference;
 import com.olderadmin.model.WechatSubscriptionAuthorization;
 import com.olderadmin.model.WechatSubscriptionSendLog;
 import com.olderadmin.repository.ActivityBookingRepository;
 import com.olderadmin.repository.UserAccountRepository;
 import com.olderadmin.repository.UserAuthBindingRepository;
+import com.olderadmin.repository.WechatBookingReminderPreferenceRepository;
 import com.olderadmin.repository.WechatSubscriptionAuthorizationRepository;
 import com.olderadmin.repository.WechatSubscriptionSendLogRepository;
 import lombok.Data;
@@ -29,7 +31,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -46,9 +48,9 @@ public class WechatActivityReminderService {
 
     private static final String SCENE = "ACTIVITY_REMINDER";
     private static final String STATUS_ACCEPT = "ACCEPT";
+    private static final String STATUS_SENT = "SENT";
     private static final List<String> REMINDABLE_BOOKING_STATUSES = List.of("BOOKED");
     private static final DateTimeFormatter DATE_COMPACT = DateTimeFormatter.ofPattern("yyyyMMdd");
-    private static final DateTimeFormatter DATE_TEXT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter WECHAT_TIME_TEXT = DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm");
     private static final DateTimeFormatter TIME_TEXT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -57,6 +59,7 @@ public class WechatActivityReminderService {
     private final UserAccountRepository userAccountRepository;
     private final UserAuthBindingRepository userAuthBindingRepository;
     private final WechatSubscriptionAuthorizationRepository authorizationRepository;
+    private final WechatBookingReminderPreferenceRepository bookingReminderPreferenceRepository;
     private final WechatSubscriptionSendLogRepository sendLogRepository;
     private final WechatAuthService wechatAuthService;
     private final StringRedisTemplate stringRedisTemplate;
@@ -99,25 +102,53 @@ public class WechatActivityReminderService {
         String authStatus = normalizeAuthStatus(command == null ? null : command.getAuthStatus());
         LocalDateTime now = LocalDateTime.now();
         WechatIdentityBinding binding = resolveWechatIdentityBinding(userId);
-        WechatSubscriptionAuthorization authorization = authorizationRepository.findByUserIdAndTemplateId(userId, templateId)
-                .orElseGet(WechatSubscriptionAuthorization::new);
-        authorization.setUserId(userId);
-        authorization.setTemplateId(templateId);
-        authorization.setScene(SCENE);
-        authorization.setAuthStatus(authStatus);
-        authorization.setEnabledFlag(STATUS_ACCEPT.equals(authStatus) ? 1 : 0);
-        authorization.setOpenid(binding.openid());
-        authorization.setUnionid(binding.unionid());
-        authorization.setSource(trim(command == null ? null : command.getSource(), 64));
-        authorization.setRequestedAt(now);
-        authorization.setRemark(trim(command == null ? null : command.getRawResult(), 300));
-        if (STATUS_ACCEPT.equals(authStatus)) {
-            authorization.setLastAcceptedAt(now);
-        } else {
-            authorization.setLastRejectedAt(now);
-        }
-        authorizationRepository.save(authorization);
+        upsertUserAuthorization(userId, templateId, authStatus, command, binding, now);
         return currentStatus(userId);
+    }
+
+    @Transactional
+    public BookingReminderSubscriptionStatus recordBookingAuthorization(Long userId, Long bookingId, SubscriptionAuthorizationCommand command) {
+        String templateId = resolveTemplateId(command == null ? null : command.getTemplateId());
+        String authStatus = normalizeAuthStatus(command == null ? null : command.getAuthStatus());
+        LocalDateTime now = LocalDateTime.now(configuredZoneId());
+        ActivityBooking booking = activityBookingRepository.findByIdAndUserId(bookingId, userId)
+                .orElseThrow(() -> new BizException("预约记录不存在"));
+        if (!"BOOKED".equalsIgnoreCase(booking.getBookingStatus())) {
+            throw new BizException("只有已预约状态可以开启活动提醒");
+        }
+        WechatIdentityBinding binding = resolveWechatIdentityBinding(userId);
+        upsertUserAuthorization(userId, templateId, authStatus, command, binding, now);
+
+        WechatBookingReminderPreference preference = bookingReminderPreferenceRepository.findByBookingId(bookingId)
+                .orElseGet(WechatBookingReminderPreference::new);
+        preference.setBookingId(booking.getId());
+        preference.setUserId(userId);
+        preference.setOccurrenceId(booking.getOccurrenceId());
+        preference.setTemplateId(templateId);
+        preference.setScene(SCENE);
+        preference.setAuthStatus(authStatus);
+        preference.setEnabledFlag(STATUS_ACCEPT.equals(authStatus) ? 1 : 0);
+        preference.setOpenid(binding.openid());
+        preference.setUnionid(binding.unionid());
+        preference.setSource(trim(command == null ? null : command.getSource(), 64));
+        preference.setRequestedAt(now);
+        preference.setRawResult(trim(command == null ? null : command.getRawResult(), 1000));
+        preference.setRemark(trim(command == null ? null : command.getRawResult(), 300));
+        if (STATUS_ACCEPT.equals(authStatus)) {
+            preference.setLastAcceptedAt(now);
+        } else {
+            preference.setLastRejectedAt(now);
+            preference.setNotifiedAt(null);
+        }
+        WechatBookingReminderPreference saved = bookingReminderPreferenceRepository.save(preference);
+
+        ProcessResult immediateResult = null;
+        if (STATUS_ACCEPT.equals(authStatus) && shouldSendImmediatelyForToday(booking, now)) {
+            String reminderType = "TODAY";
+            LocalDate reminderDate = booking.getOccurrenceStartTime().toLocalDate();
+            immediateResult = processBooking(reminderType, reminderDate, batchKey(reminderType, reminderDate), booking, subscribeConfig());
+        }
+        return toBookingReminderStatus(saved, immediateResult);
     }
 
     public ReminderRunSummary sendReminders(String reminderType, LocalDate reminderDate) {
@@ -148,12 +179,11 @@ public class WechatActivityReminderService {
             List<ActivityBooking> bookings = activityBookingRepository
                     .findByBookingStatusInAndOccurrenceStartTimeGreaterThanEqualAndOccurrenceStartTimeLessThanOrderByUserIdAscOccurrenceStartTimeAsc(
                             REMINDABLE_BOOKING_STATUSES, start, end);
-            Map<Long, List<ActivityBooking>> userBookings = bookings.stream()
-                    .collect(Collectors.groupingBy(ActivityBooking::getUserId, LinkedHashMap::new, Collectors.toList()));
-            summary.setCandidateUserCount(userBookings.size());
+            Set<Long> userIds = bookings.stream().map(ActivityBooking::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
+            summary.setCandidateUserCount(userIds.size());
             summary.setCandidateBookingCount(bookings.size());
-            for (Map.Entry<Long, List<ActivityBooking>> entry : userBookings.entrySet()) {
-                ProcessResult result = processUserBatch(summary.getReminderType(), reminderDate, batchKey, entry.getKey(), entry.getValue(), subscribe);
+            for (ActivityBooking booking : bookings) {
+                ProcessResult result = processBooking(summary.getReminderType(), reminderDate, batchKey, booking, subscribe);
                 summary.add(result);
             }
             return summary;
@@ -162,21 +192,31 @@ public class WechatActivityReminderService {
         }
     }
 
-    private ProcessResult processUserBatch(String reminderType,
-                                           LocalDate reminderDate,
-                                           String batchKey,
-                                           Long userId,
-                                           List<ActivityBooking> bookings,
-                                           AuthChannelProperties.Subscribe subscribe) {
+    private ProcessResult processBooking(String reminderType,
+                                         LocalDate reminderDate,
+                                         String batchKey,
+                                         ActivityBooking booking,
+                                         AuthChannelProperties.Subscribe subscribe) {
         String templateId = resolveTemplateId(null);
-        WechatSubscriptionSendLog logRecord = sendLogRepository.findByBatchKeyAndUserIdAndTemplateId(batchKey, userId, templateId)
+        Long bookingId = booking.getId();
+        WechatSubscriptionSendLog logRecord = sendLogRepository.findByBatchKeyAndBookingIdAndTemplateId(batchKey, bookingId, templateId)
                 .orElseGet(WechatSubscriptionSendLog::new);
-        if (Objects.equals(logRecord.getSendStatus(), "SENT")) {
+        if (Objects.equals(logRecord.getSendStatus(), STATUS_SENT)) {
             return ProcessResult.duplicate();
         }
-        applyLogBase(logRecord, reminderType, reminderDate, batchKey, userId, templateId, bookings);
+        applyLogBase(logRecord, reminderType, reminderDate, batchKey, booking, templateId);
 
-        Optional<UserAccount> accountOpt = userAccountRepository.findById(userId);
+        if (sendLogRepository.existsByBookingIdAndTemplateIdAndSendStatus(bookingId, templateId, STATUS_SENT)) {
+            saveSkip(logRecord, "SKIPPED_ALREADY_SENT", "该预约已成功发送过微信提醒");
+            return ProcessResult.duplicate();
+        }
+
+        if (!"BOOKED".equalsIgnoreCase(booking.getBookingStatus())) {
+            saveSkip(logRecord, "SKIPPED_BOOKING_NOT_ACTIVE", "预约已取消或不再有效");
+            return ProcessResult.skipped();
+        }
+
+        Optional<UserAccount> accountOpt = userAccountRepository.findById(booking.getUserId());
         if (accountOpt.isEmpty() || !isEligibleElder(accountOpt.get())) {
             saveSkip(logRecord, "SKIPPED_USER_NOT_ELIGIBLE", "用户未通过审核或账号不可用");
             return ProcessResult.skipped();
@@ -185,41 +225,46 @@ public class WechatActivityReminderService {
         logRecord.setUserName(trim(firstText(account.getRealName(), account.getDisplayName()), 64));
         logRecord.setUserMobile(trim(account.getMobile(), 20));
 
-        WechatIdentityBinding binding = resolveWechatIdentityBinding(userId);
-        logRecord.setOpenid(binding.openid());
-        logRecord.setUnionid(binding.unionid());
-        if (!StringUtils.hasText(binding.openid())) {
+        Optional<WechatBookingReminderPreference> preferenceOpt = bookingReminderPreferenceRepository.findByBookingIdAndTemplateId(bookingId, templateId);
+        if (preferenceOpt.isEmpty() || preferenceOpt.get().getEnabledFlag() != 1 || !STATUS_ACCEPT.equals(preferenceOpt.get().getAuthStatus())) {
+            saveSkip(logRecord, "SKIPPED_NO_SUBSCRIPTION", "该预约未开启活动提醒订阅");
+            return ProcessResult.skipped();
+        }
+        WechatBookingReminderPreference preference = preferenceOpt.get();
+        if (preference.getNotifiedAt() != null) {
+            saveSkip(logRecord, "SKIPPED_ALREADY_SENT", "该预约提醒已记录为发送完成");
+            return ProcessResult.duplicate();
+        }
+
+        WechatIdentityBinding binding = resolveWechatIdentityBinding(booking.getUserId());
+        String openid = firstText(preference.getOpenid(), binding.openid());
+        logRecord.setOpenid(openid);
+        logRecord.setUnionid(firstText(preference.getUnionid(), binding.unionid()));
+        if (!StringUtils.hasText(openid)) {
             saveSkip(logRecord, "SKIPPED_NO_OPENID", "未找到可发送的微信 openid");
             return ProcessResult.skipped();
         }
 
-        Optional<WechatSubscriptionAuthorization> authorization = authorizationRepository.findByUserIdAndTemplateId(userId, templateId);
-        if (authorization.isEmpty() || authorization.get().getEnabledFlag() != 1 || !STATUS_ACCEPT.equals(authorization.get().getAuthStatus())) {
-            saveSkip(logRecord, "SKIPPED_NO_SUBSCRIPTION", "用户未开启活动提醒订阅");
-            return ProcessResult.skipped();
-        }
-
-        ReminderMessage message = buildMessage(reminderType, reminderDate, bookings);
+        ReminderMessage message = buildMessage(booking);
         logRecord.setActivityTitle(message.getActivityTitle());
         logRecord.setVenueName(message.getVenueName());
         logRecord.setActivityTimeText(message.getTimeText());
         logRecord.setSummaryText(message.getRemark());
 
         Map<String, String> templateData = buildTemplateData(subscribe, message);
-        logRecord.setRequestPayload(logPayload(toJson(Map.of(
-                "touser", binding.openid(),
-                "templateId", templateId,
-                "page", subscribe.getPage(),
-                "data", templateData
-        ))));
         logRecord.setSendStatus("PENDING");
-        logRecord.setScheduledAt(LocalDateTime.now());
+        logRecord.setScheduledAt(LocalDateTime.now(configuredZoneId()));
         logRecord.setRetryCount(logRecord.getRetryCount() == null ? 1 : logRecord.getRetryCount() + 1);
+        Map<String, Object> requestLog = new LinkedHashMap<>();
+        requestLog.put("touser", openid);
+        requestLog.put("templateId", templateId);
+        requestLog.put("page", subscribe.getPage());
+        requestLog.put("data", templateData);
+        logRecord.setRequestPayload(logPayload(toJson(requestLog)));
         sendLogRepository.save(logRecord);
-
         try {
             WechatAuthService.SubscribeMessageSendResult sendResult = wechatAuthService.sendSubscribeMessage(
-                    binding.openid(),
+                    openid,
                     templateId,
                     subscribe.getPage(),
                     templateData,
@@ -231,16 +276,19 @@ public class WechatActivityReminderService {
             logRecord.setWechatErrmsg(trim(sendResult.getErrmsg(), 300));
             logRecord.setWechatMsgId(trim(sendResult.getMsgid(), 128));
             if (sendResult.isSuccess()) {
-                logRecord.setSendStatus("SENT");
-                logRecord.setSentAt(LocalDateTime.now());
+                logRecord.setSendStatus(STATUS_SENT);
+                logRecord.setSentAt(LocalDateTime.now(configuredZoneId()));
                 sendLogRepository.save(logRecord);
+                markBookingPreferenceNotified(preference);
                 return ProcessResult.sent();
             }
             String status = classifyWechatError(sendResult.getErrcode());
             logRecord.setSendStatus(status);
             sendLogRepository.save(logRecord);
             if ("FAILED_NO_PERMISSION".equals(status)) {
-                markAuthorizationRejected(authorization.get(), "微信返回未授权或订阅额度不足");
+                markBookingPreferenceRejected(preference, "微信返回未授权或订阅额度不足");
+                authorizationRepository.findByUserIdAndTemplateId(booking.getUserId(), templateId)
+                        .ifPresent(item -> markAuthorizationRejected(item, "微信返回未授权或订阅额度不足"));
             }
             return ProcessResult.failed();
         } catch (RuntimeException ex) {
@@ -255,70 +303,39 @@ public class WechatActivityReminderService {
                               String reminderType,
                               LocalDate reminderDate,
                               String batchKey,
-                              Long userId,
-                              String templateId,
-                              List<ActivityBooking> bookings) {
+                              ActivityBooking booking,
+                              String templateId) {
         logRecord.setBatchKey(batchKey);
         logRecord.setReminderType(reminderType);
         logRecord.setReminderDate(reminderDate);
-        logRecord.setUserId(userId);
+        logRecord.setUserId(booking.getUserId());
+        logRecord.setBookingId(booking.getId());
+        logRecord.setOccurrenceId(booking.getOccurrenceId());
         logRecord.setTemplateId(templateId);
-        logRecord.setBookingCount(bookings.size());
-        logRecord.setBookingIds(trim(bookings.stream()
-                .map(ActivityBooking::getId)
-                .filter(Objects::nonNull)
-                .map(String::valueOf)
-                .collect(Collectors.joining(",")), 300));
-        if (!bookings.isEmpty()) {
-            ActivityBooking first = bookings.get(0);
-            logRecord.setUserName(trim(first.getUserName(), 64));
-            logRecord.setUserMobile(trim(first.getUserMobile(), 20));
-        }
+        logRecord.setBookingCount(1);
+        logRecord.setBookingIds(booking.getId() == null ? null : String.valueOf(booking.getId()));
+        logRecord.setUserName(trim(booking.getUserName(), 64));
+        logRecord.setUserMobile(trim(booking.getUserMobile(), 20));
     }
 
     private void saveSkip(WechatSubscriptionSendLog logRecord, String status, String reason) {
         logRecord.setSendStatus(status);
         logRecord.setWechatErrmsg(trim(reason, 300));
-        logRecord.setScheduledAt(LocalDateTime.now());
+        logRecord.setScheduledAt(LocalDateTime.now(configuredZoneId()));
         sendLogRepository.save(logRecord);
     }
 
-    private ReminderMessage buildMessage(String reminderType, LocalDate reminderDate, List<ActivityBooking> bookings) {
-        List<ActivityBooking> sorted = bookings.stream()
-                .sorted(Comparator.comparing(ActivityBooking::getOccurrenceStartTime))
-                .toList();
-        ActivityBooking first = sorted.get(0);
-        int count = sorted.size();
-        String dayText = "TODAY".equals(reminderType) ? "今天" : "明天";
-        String activityTitle = first.getOccurrenceTitle();
-        if (count > 1) {
-            activityTitle = activityTitle + "等" + count + "个预约";
-        }
-        String timeText = formatTimeRange(first.getOccurrenceStartTime(), first.getOccurrenceEndTime());
-        if (count > 1) {
-            timeText = timeText + "等";
-        }
-        String venueName = first.getVenueName();
-        if (count > 1) {
-            venueName = venueName + "等";
-        }
-        String detail = sorted.stream()
-                .limit(3)
-                .map(item -> formatTimeRange(item.getOccurrenceStartTime(), item.getOccurrenceEndTime())
-                        + " " + item.getOccurrenceTitle()
-                        + " " + firstText(item.getVenueName(), "待定场地"))
-                .collect(Collectors.joining("；"));
-        if (count > 3) {
-            detail = detail + "；另有" + (count - 3) + "项";
-        }
-        String firstStartText = formatWechatTime(first.getOccurrenceStartTime(), reminderDate);
+    private ReminderMessage buildMessage(ActivityBooking booking) {
+        String startText = formatWechatTime(booking.getOccurrenceStartTime(), LocalDate.now(configuredZoneId()));
         ReminderMessage message = new ReminderMessage();
-        message.setActivityTitle(truncateWechatThing(activityTitle));
-        message.setDateText(firstStartText);
-        message.setTimeText(firstStartText);
-        message.setVenueName(truncateWechatThing(firstText(venueName, "待定场地")));
-        message.setRemark(truncateWechatThing(dayText + "共" + count + "个预约，请按时参加"));
-        message.setDetail(detail);
+        message.setActivityTitle(truncateWechatThing(firstText(booking.getOccurrenceTitle(), "预约活动提醒")));
+        message.setDateText(startText);
+        message.setTimeText(startText);
+        message.setVenueName(truncateWechatThing(firstText(booking.getVenueName(), "待定场地")));
+        message.setRemark(truncateWechatThing("请提前到场签到"));
+        message.setDetail(formatTimeRange(booking.getOccurrenceStartTime(), booking.getOccurrenceEndTime())
+                + " " + firstText(booking.getOccurrenceTitle(), "预约活动")
+                + " " + firstText(booking.getVenueName(), "待定场地"));
         return message;
     }
 
@@ -348,12 +365,77 @@ public class WechatActivityReminderService {
         return "FAILED_WECHAT_ERROR";
     }
 
+    private void upsertUserAuthorization(Long userId,
+                                         String templateId,
+                                         String authStatus,
+                                         SubscriptionAuthorizationCommand command,
+                                         WechatIdentityBinding binding,
+                                         LocalDateTime now) {
+        WechatSubscriptionAuthorization authorization = authorizationRepository.findByUserIdAndTemplateId(userId, templateId)
+                .orElseGet(WechatSubscriptionAuthorization::new);
+        authorization.setUserId(userId);
+        authorization.setTemplateId(templateId);
+        authorization.setScene(SCENE);
+        authorization.setAuthStatus(authStatus);
+        authorization.setEnabledFlag(STATUS_ACCEPT.equals(authStatus) ? 1 : 0);
+        authorization.setOpenid(binding.openid());
+        authorization.setUnionid(binding.unionid());
+        authorization.setSource(trim(command == null ? null : command.getSource(), 64));
+        authorization.setRequestedAt(now);
+        authorization.setRemark(trim(command == null ? null : command.getRawResult(), 300));
+        if (STATUS_ACCEPT.equals(authStatus)) {
+            authorization.setLastAcceptedAt(now);
+        } else {
+            authorization.setLastRejectedAt(now);
+        }
+        authorizationRepository.save(authorization);
+    }
+
     private void markAuthorizationRejected(WechatSubscriptionAuthorization authorization, String reason) {
         authorization.setAuthStatus("REJECT");
         authorization.setEnabledFlag(0);
-        authorization.setLastRejectedAt(LocalDateTime.now());
+        authorization.setLastRejectedAt(LocalDateTime.now(configuredZoneId()));
         authorization.setRemark(trim(reason, 300));
         authorizationRepository.save(authorization);
+    }
+
+    private void markBookingPreferenceRejected(WechatBookingReminderPreference preference, String reason) {
+        preference.setAuthStatus("REJECT");
+        preference.setEnabledFlag(0);
+        preference.setLastRejectedAt(LocalDateTime.now(configuredZoneId()));
+        preference.setRemark(trim(reason, 300));
+        bookingReminderPreferenceRepository.save(preference);
+    }
+
+    private void markBookingPreferenceNotified(WechatBookingReminderPreference preference) {
+        preference.setNotifiedAt(LocalDateTime.now(configuredZoneId()));
+        bookingReminderPreferenceRepository.save(preference);
+    }
+
+    private boolean shouldSendImmediatelyForToday(ActivityBooking booking, LocalDateTime now) {
+        if (booking.getOccurrenceStartTime() == null) {
+            return false;
+        }
+        return booking.getOccurrenceStartTime().toLocalDate().equals(now.toLocalDate())
+                && !now.toLocalTime().isBefore(LocalTime.of(8, 30))
+                && booking.getOccurrenceStartTime().isAfter(now);
+    }
+
+    private BookingReminderSubscriptionStatus toBookingReminderStatus(WechatBookingReminderPreference preference,
+                                                                     ProcessResult immediateResult) {
+        BookingReminderSubscriptionStatus status = new BookingReminderSubscriptionStatus();
+        status.setBookingId(preference.getBookingId());
+        status.setOccurrenceId(preference.getOccurrenceId());
+        status.setTemplateId(preference.getTemplateId());
+        status.setEnabled(preference.getEnabledFlag() != null && preference.getEnabledFlag() == 1);
+        status.setAuthStatus(preference.getAuthStatus());
+        status.setRequestedAt(preference.getRequestedAt());
+        status.setLastAcceptedAt(preference.getLastAcceptedAt());
+        status.setLastRejectedAt(preference.getLastRejectedAt());
+        status.setNotifiedAt(preference.getNotifiedAt());
+        status.setReminderScene(SCENE);
+        status.setImmediateSendStatus(immediateResult == null ? null : immediateResult.name());
+        return status;
     }
 
     private boolean isEligibleElder(UserAccount account) {
@@ -514,6 +596,21 @@ public class WechatActivityReminderService {
         private String reminderScene;
         private String page;
         private boolean wechatSubscribeEnabled;
+    }
+
+    @Data
+    public static class BookingReminderSubscriptionStatus {
+        private Long bookingId;
+        private Long occurrenceId;
+        private String templateId;
+        private boolean enabled;
+        private String authStatus;
+        private LocalDateTime requestedAt;
+        private LocalDateTime lastAcceptedAt;
+        private LocalDateTime lastRejectedAt;
+        private LocalDateTime notifiedAt;
+        private String reminderScene;
+        private String immediateSendStatus;
     }
 
     @Data

@@ -1,0 +1,24 @@
+<view class="member">
+  <view class="left">
+    <view class="person">
+      <view class="avatar">{{avatarText}}</view>
+      <view>
+        <view wx:if="{{profile.realName}}" class="name">{{profile.realName}}</view>
+        <view wx:else class="name">{{defaultName}}</view>
+        <view wx:if="{{profile.verifyStatus === 'APPROVED'}}" class="state">{{approvedText}}</view>
+        <view wx:else class="state">{{pendingText}}</view>
+      </view>
+    </view>
+    <view class="meta">
+      <text>{{mobileLabel}}{{profile.mobile || code.userMobileMasked || '--'}}</text>
+      <text>{{identityLabel}}{{profile.userType || 'ELDER'}}</text>
+      <text>{{expiresLabel}}{{code.expiresAt || '--'}}</text>
+    </view>
+    <button wx:if="{{loading}}" class="refresh" bindtap="refresh">{{loadingText}}</button>
+    <button wx:else class="refresh" bindtap="refresh">{{refreshText}}</button>
+  </view>
+  <view class="qr-wrap">
+    <canvas canvas-id="memberQr" class="qr"></canvas>
+    <view wx:if="{{!code.qrContent}}" class="qr-empty">{{codeText}}</view>
+  </view>
+</view>

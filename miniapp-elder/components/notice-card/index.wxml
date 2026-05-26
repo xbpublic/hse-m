@@ -1,0 +1,8 @@
+<button class="notice {{read ? 'read' : ''}}" bindtap="tap">
+  <view class="row">
+    <oa-status-tag text="{{type || '通知'}}" variant="{{type === 'ERROR' ? 'danger' : 'success'}}"></oa-status-tag>
+    <text wx:if="{{!read}}" class="dot"></text>
+  </view>
+  <view class="title">{{title}}</view>
+  <view class="content">{{content}}</view>
+</button>

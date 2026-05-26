@@ -1,0 +1,10 @@
+.oa-card {
+  border-radius: 14rpx;
+  background: #fff;
+  border: 1rpx solid #DED8C9;
+  box-shadow: 0 16rpx 44rpx rgba(14, 17, 64, .08);
+  padding: 28rpx;
+}
+.highlight { border-color: rgba(255, 109, 0, .45); background: #fffaf3; }
+.interactive { transition: opacity .18s ease; }
+.disabled { opacity: .55; background: #F4F1E8; }

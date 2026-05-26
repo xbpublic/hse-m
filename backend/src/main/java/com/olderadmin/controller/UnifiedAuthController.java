@@ -113,6 +113,7 @@ public class UnifiedAuthController {
                 request.getSmsCode(),
                 request.getRealName(),
                 request.getGender(),
+                request.getBirthDate(),
                 request.getFormerUnit(),
                 request.getRankLevel(),
                 request.getIdCardNo(),
@@ -149,6 +150,7 @@ public class UnifiedAuthController {
                 request.getMobile(),
                 request.getRealName(),
                 request.getGender(),
+                request.getBirthDate(),
                 request.getFormerUnit(),
                 request.getRankLevel(),
                 request.getIdCardNo(),
@@ -169,6 +171,7 @@ public class UnifiedAuthController {
                 request.getSmsCode(),
                 request.getRealName(),
                 request.getGender(),
+                request.getBirthDate(),
                 request.getFormerUnit(),
                 request.getRankLevel(),
                 request.getIdCardNo(),
@@ -380,8 +383,8 @@ public class UnifiedAuthController {
         @NotBlank
         private String gender;
         @NotBlank
+        private String birthDate;
         private String formerUnit;
-        @NotBlank
         private String rankLevel;
         private String idCardNo;
         private String idCardFrontUrl;
@@ -411,8 +414,8 @@ public class UnifiedAuthController {
         @NotBlank
         private String gender;
         @NotBlank
+        private String birthDate;
         private String formerUnit;
-        @NotBlank
         private String rankLevel;
         private String idCardNo;
         private String idCardFrontUrl;
@@ -432,8 +435,8 @@ public class UnifiedAuthController {
         @NotBlank
         private String gender;
         @NotBlank
+        private String birthDate;
         private String formerUnit;
-        @NotBlank
         private String rankLevel;
         private String idCardNo;
         private String openid;
@@ -461,11 +464,10 @@ public class UnifiedAuthController {
         private String realName;
         @NotBlank
         private String gender;
+        @NotBlank
         private String birthDate;
         private String idCardNo;
-        @NotBlank
         private String formerUnit;
-        @NotBlank
         private String rankLevel;
         private String deviceId;
         private String traceId;

@@ -7,6 +7,9 @@ import com.olderadmin.repository.AdminUserRepository;
 import com.olderadmin.repository.CertificateApplicationRepository;
 import com.olderadmin.repository.ReservationRepository;
 import com.olderadmin.repository.VenueRepository;
+import com.olderadmin.service.DashboardWorkbenchService;
+import com.olderadmin.service.DashboardOverviewService;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,29 +29,32 @@ public class DashboardController {
     private final VenueRepository venueRepository;
     private final ReservationRepository reservationRepository;
     private final CertificateApplicationRepository certificateApplicationRepository;
+    private final DashboardWorkbenchService dashboardWorkbenchService;
+    private final DashboardOverviewService dashboardOverviewService;
 
     public DashboardController(AdminUserRepository adminUserRepository,
                                VenueRepository venueRepository,
                                ReservationRepository reservationRepository,
-                               CertificateApplicationRepository certificateApplicationRepository) {
+                               CertificateApplicationRepository certificateApplicationRepository,
+                               DashboardWorkbenchService dashboardWorkbenchService,
+                               DashboardOverviewService dashboardOverviewService) {
         this.adminUserRepository = adminUserRepository;
         this.venueRepository = venueRepository;
         this.reservationRepository = reservationRepository;
         this.certificateApplicationRepository = certificateApplicationRepository;
+        this.dashboardWorkbenchService = dashboardWorkbenchService;
+        this.dashboardOverviewService = dashboardOverviewService;
+    }
+
+    @GetMapping("/workbench")
+    public ApiResponse<DashboardWorkbenchService.WorkbenchOverview> workbench() {
+        return ApiResponse.ok(dashboardWorkbenchService.overview());
     }
 
     @GetMapping("/overview")
-    public ApiResponse<Map<String, Object>> overview() {
-        return ApiResponse.ok(Map.of(
-                "userCount", adminUserRepository.count(),
-                "venueCount", venueRepository.count(),
-                "reservationCount", reservationRepository.count(),
-                "reservationPending", reservationRepository.countByStatus("PENDING"),
-                "reservationApproved", reservationRepository.countByStatus("APPROVED"),
-                "reservationRejected", reservationRepository.countByStatus("REJECTED"),
-                "certificateCount", certificateApplicationRepository.count(),
-                "certificatePending", certificateApplicationRepository.countByStatus("PENDING")
-        ));
+    public ApiResponse<DashboardOverviewService.OverviewResponse> overview(@RequestParam(value = "buildingId", required = false) Long buildingId,
+                                                                            @RequestParam(value = "status", required = false) String status) {
+        return ApiResponse.ok(dashboardOverviewService.overview(buildingId, status));
     }
 
     @GetMapping("/trend")

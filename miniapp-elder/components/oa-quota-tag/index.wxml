@@ -1,0 +1,4 @@
+<view class="quota {{state}}">
+  <text class="number">{{remaining || 0}}/{{total || 0}}</text>
+  <text>余/总</text>
+</view>

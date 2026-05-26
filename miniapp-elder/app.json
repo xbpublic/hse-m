@@ -1,0 +1,83 @@
+{
+  "pages": [
+    "pages/entry/index",
+    "pages/home/index",
+    "pages/center/index",
+    "pages/visitor/index",
+    "pages/reserve/index",
+    "pages/reserve/success",
+    "pages/reserve/detail",
+    "pages/reserve/visitor",
+    "pages/course/index",
+    "pages/course/success",
+    "pages/profile/index",
+    "pages/profile/reservations",
+    "pages/profile/archive",
+    "pages/profile/messages",
+    "pages/register/index",
+    "pages/register/form",
+    "pages/register/visitor-prompt",
+    "pages/scan/index",
+    "pages/scan/result"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTitleText": "\u6986\u4f60\u540c\u884c",
+    "navigationBarBackgroundColor": "#FCFAEF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FCFAEF",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#6F6B5F",
+    "selectedColor": "#0E1140",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "\u9996\u9875",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/reserve/index",
+        "text": "\u9884\u7ea6",
+        "iconPath": "assets/tabbar/calendar.png",
+        "selectedIconPath": "assets/tabbar/calendar-active.png"
+      },
+      {
+        "pagePath": "pages/scan/index",
+        "text": "\u626b\u4e00\u626b",
+        "iconPath": "assets/tabbar/scan.png",
+        "selectedIconPath": "assets/tabbar/scan-active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "\u6211\u7684",
+        "iconPath": "assets/tabbar/user.png",
+        "selectedIconPath": "assets/tabbar/user-active.png"
+      }
+    ]
+  },
+  "usingComponents": {
+    "oa-button": "/components/oa-button/index",
+    "oa-card": "/components/oa-card/index",
+    "oa-status-tag": "/components/oa-status-tag/index",
+    "oa-quota-tag": "/components/oa-quota-tag/index",
+    "oa-date-button": "/components/oa-date-button/index",
+    "oa-time-slot": "/components/oa-time-slot/index",
+    "oa-dialog": "/components/oa-dialog/index",
+    "oa-empty-state": "/components/oa-empty-state/index",
+    "member-code-card": "/components/member-code-card/index",
+    "resource-main-card": "/components/resource-main-card/index",
+    "date-time-panel": "/components/date-time-panel/index",
+    "bottom-actions": "/components/bottom-actions/index",
+    "profile-summary-card": "/components/profile-summary-card/index",
+    "menu-list-item": "/components/menu-list-item/index",
+    "notice-card": "/components/notice-card/index"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "__usePrivacyCheck__": true
+}

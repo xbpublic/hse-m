@@ -14,9 +14,12 @@ import com.olderadmin.model.ActivityOccurrenceStockLog;
 import com.olderadmin.model.ActivityPlan;
 import com.olderadmin.model.ActivityPlanRecurrence;
 import com.olderadmin.model.ActivityTemplate;
+import com.olderadmin.model.ActivityTimetableSlot;
+import com.olderadmin.model.ActivityTimetableTemplate;
 import com.olderadmin.model.UserAccount;
 import com.olderadmin.model.Venue;
 import com.olderadmin.model.VenueBlock;
+import com.olderadmin.model.WechatBookingReminderPreference;
 import com.olderadmin.repository.ActivityBookingLogRepository;
 import com.olderadmin.repository.ActivityBookingRepository;
 import com.olderadmin.repository.ActivityOccurrenceRepository;
@@ -26,6 +29,7 @@ import com.olderadmin.repository.ActivityPlanRepository;
 import com.olderadmin.repository.ActivityTemplateRepository;
 import com.olderadmin.repository.VenueBlockRepository;
 import com.olderadmin.repository.VenueRepository;
+import com.olderadmin.repository.WechatBookingReminderPreferenceRepository;
 import com.olderadmin.security.SecurityUtils;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -91,7 +95,9 @@ public class ActivityScheduleService {
     private final ActivityBookingRuleService activityBookingRuleService;
     private final ActivityBookingRequestService activityBookingRequestService;
     private final ActivityBookingStockService activityBookingStockService;
+    private final ActivityTimetableTemplateService activityTimetableTemplateService;
     private final QrCodeTicketService qrCodeTicketService;
+    private final WechatBookingReminderPreferenceRepository wechatBookingReminderPreferenceRepository;
     private final VenueRepository venueRepository;
     private final VenueBlockRepository venueBlockRepository;
     private final StringRedisTemplate stringRedisTemplate;
@@ -138,6 +144,7 @@ public class ActivityScheduleService {
     }
 
     public ConflictCheckResult conflictCheck(ConflictCheckCommand command) {
+        applyTimetableSlot(command);
         ConflictCheckResult result = new ConflictCheckResult();
         List<CandidateSlot> candidates = buildCandidateSlots(command);
         result.setPreviewCount(candidates.size());
@@ -183,6 +190,7 @@ public class ActivityScheduleService {
     @Transactional
     public PlanCreateResult createRecurring(RecurringPlanCommand command) {
         validateClientRequestId(command.getClientRequestId());
+        ActivityTimetableSlot timetableSlot = applyTimetableSlot(command);
         ActivityTemplate template = requireTemplate(command.getTemplateId());
         Venue venue = requireVenue(command.getVenueId(), true);
         ConflictCheckCommand conflictCommand = new ConflictCheckCommand();
@@ -190,6 +198,8 @@ public class ActivityScheduleService {
         conflictCommand.setTemplateId(command.getTemplateId());
         conflictCommand.setTitle(command.getTitle());
         conflictCommand.setVenueId(command.getVenueId());
+        conflictCommand.setTimetableTemplateId(command.getTimetableTemplateId());
+        conflictCommand.setTimetableSlotId(command.getTimetableSlotId());
         conflictCommand.setStartDate(command.getStartDate());
         conflictCommand.setEndDate(command.getEndDate());
         conflictCommand.setStartClock(command.getStartClock());
@@ -206,6 +216,7 @@ public class ActivityScheduleService {
 
         ActivityBookingRule bookingRule = resolveEffectiveBookingRule(command.getBookingRuleId(), template, "活动计划");
         ActivityPlan plan = buildPlanForRecurring(command, template, venue, bookingRule);
+        applyTimetableSnapshot(plan, timetableSlot);
         ActivityPlan savedPlan = activityPlanRepository.save(plan);
 
         List<ActivityPlanRecurrence> recurrences = new ArrayList<>();
@@ -705,6 +716,78 @@ public class ActivityScheduleService {
         return PageResponse.from(occurrencePage.map(item -> toUserOccurrenceItem(item, alreadyBookedOccurrenceIds.contains(item.getId()))));
     }
 
+    public PageResponse<UserOccurrenceItem> listPublicOccurrences(UserOccurrenceQuery query) {
+        if (query.getStartDate() != null && query.getEndDate() != null && query.getEndDate().isBefore(query.getStartDate())) {
+            throw new BizException(HttpStatus.BAD_REQUEST, ErrorCodes.ACTIVITY_OCCURRENCE_DATE_RANGE_INVALID, "结束日期不能早于开始日期");
+        }
+        Pageable pageable = PageRequest.of(
+                Math.max(query.getPage(), 1) - 1,
+                Math.max(query.getSize(), 1),
+                Sort.by(Sort.Direction.ASC, "startTime", "id"));
+        Page<ActivityOccurrence> occurrencePage = activityOccurrenceRepository.findAll(
+                buildPublicOccurrenceSpecification(query), pageable);
+        return PageResponse.from(occurrencePage.map(item -> toUserOccurrenceItem(item, false)));
+    }
+
+    public PageResponse<CoursePlanSummary> listUserCoursePlans(Long userId, CoursePlanQuery query) {
+        Pageable pageable = PageRequest.of(
+                Math.max(query.getPage(), 1) - 1,
+                Math.max(query.getSize(), 1),
+                Sort.by(Sort.Direction.ASC, "startDate", "id"));
+        Page<ActivityPlan> planPage = activityPlanRepository.findAll(buildUserCoursePlanSpecification(query), pageable);
+        return PageResponse.from(planPage.map(plan -> toCoursePlanSummary(plan, userId)));
+    }
+
+    public CoursePlanDetail getUserCoursePlanDetail(Long userId, Long planId) {
+        ActivityPlan plan = requireCoursePlan(planId);
+        CoursePlanDetail detail = new CoursePlanDetail();
+        copyCourseSummary(toCoursePlanSummary(plan, userId), detail);
+        List<ActivityOccurrence> occurrences = activityOccurrenceRepository.findByPlanIdOrderByStartTimeAsc(planId).stream()
+                .filter(item -> USER_VISIBLE_OCCURRENCE_STATUSES.contains(item.getOccurrenceStatus()))
+                .toList();
+        Set<Long> bookedOccurrenceIds = activityBookingRepository
+                .findByUserIdAndOccurrenceIdInAndBookingStatusIn(userId,
+                        occurrences.isEmpty() ? List.of(-1L) : occurrences.stream().map(ActivityOccurrence::getId).toList(),
+                        EXISTING_BOOKING_STATUSES)
+                .stream()
+                .map(ActivityBooking::getOccurrenceId)
+                .collect(Collectors.toSet());
+        detail.setOccurrences(occurrences.stream()
+                .map(item -> toUserOccurrenceItem(item, bookedOccurrenceIds.contains(item.getId())))
+                .toList());
+        detail.setNotice(plan.getNotice());
+        return detail;
+    }
+
+    public CourseEnrollmentResult createCourseEnrollment(UserAccount user, CourseEnrollmentCommand command) {
+        validateBookingClientRequestId(command.getClientRequestId());
+        ActivityPlan plan = requireCoursePlan(command.getPlanId());
+        String userLockKey = "activity:course:userlock:" + user.getId();
+        if (!acquireLock(userLockKey, Duration.ofSeconds(5))) {
+            throw new BizException(HttpStatus.CONFLICT,
+                    ErrorCodes.ACTIVITY_BOOKING_REQUEST_PROCESSING, "请求处理中，请勿重复提交");
+        }
+        try {
+            return transactionTemplate.execute(status -> createCourseEnrollmentInTransaction(user, plan, command));
+        } finally {
+            releaseLock(userLockKey);
+        }
+    }
+
+    public PageResponse<CourseEnrollmentSummary> listUserCourseEnrollments(Long userId, CourseEnrollmentQuery query) {
+        List<ActivityBooking> bookings = activityBookingRepository.findByUserIdAndBookingStatusInOrderByBookedAtDesc(userId, EXISTING_BOOKING_STATUSES);
+        Map<Long, List<ActivityBooking>> byPlan = bookings.stream()
+                .filter(item -> item.getPlanId() != null)
+                .collect(Collectors.groupingBy(ActivityBooking::getPlanId, LinkedHashMap::new, Collectors.toList()));
+        List<CourseEnrollmentSummary> records = byPlan.entrySet().stream()
+                .map(entry -> toCourseEnrollmentSummary(entry.getKey(), entry.getValue()))
+                .filter(Objects::nonNull)
+                .filter(item -> query.getKeyword() == null || query.getKeyword().isBlank() || contains(item.getTitle(), query.getKeyword()))
+                .sorted(Comparator.comparing(CourseEnrollmentSummary::getEnrolledAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+        return paginateList(records, Math.max(query.getPage(), 1), Math.max(query.getSize(), 1));
+    }
+
     public ActivityOccurrenceDetail userOccurrenceDetail(Long userId, Long occurrenceId) {
         ActivityOccurrence occurrence = requireOccurrence(occurrenceId);
         return buildOccurrenceDetail(occurrence, userId);
@@ -917,6 +1000,12 @@ public class ActivityScheduleService {
         occurrence.setOrganizerName(plan.getOrganizerName());
         occurrence.setBookingRuleId(plan.getBookingRuleId());
         occurrence.setBookingRuleName(plan.getBookingRuleName());
+        occurrence.setTimetableTemplateId(plan.getTimetableTemplateId());
+        occurrence.setTimetableTemplateCode(plan.getTimetableTemplateCode());
+        occurrence.setTimetableTemplateName(plan.getTimetableTemplateName());
+        occurrence.setTimetableSlotId(plan.getTimetableSlotId());
+        occurrence.setTimetableSlotPeriod(plan.getTimetableSlotPeriod());
+        occurrence.setTimetableSlotName(plan.getTimetableSlotName());
         occurrence.setCapacityTotal(plan.getCapacityTotal());
         occurrence.setCapacityBooked(0);
         occurrence.setWaitingCount(0);
@@ -935,6 +1024,43 @@ public class ActivityScheduleService {
         occurrence.setNotice(plan.getNotice() == null ? template.getNotice() : plan.getNotice());
         occurrence.setSourceType("PLAN");
         return occurrence;
+    }
+
+    private ActivityTimetableSlot applyTimetableSlot(RecurringPlanCommand command) {
+        ActivityTimetableSlot slot = activityTimetableTemplateService.requireEnabledSlot(
+                command.getTimetableTemplateId(), command.getTimetableSlotId());
+        if (slot == null) {
+            return null;
+        }
+        command.setTimetableTemplateId(slot.getTemplateId());
+        command.setStartClock(slot.getStartClock().truncatedTo(ChronoUnit.SECONDS).toString());
+        command.setEndClock(slot.getEndClock().truncatedTo(ChronoUnit.SECONDS).toString());
+        return slot;
+    }
+
+    private ActivityTimetableSlot applyTimetableSlot(ConflictCheckCommand command) {
+        ActivityTimetableSlot slot = activityTimetableTemplateService.requireEnabledSlot(
+                command.getTimetableTemplateId(), command.getTimetableSlotId());
+        if (slot == null) {
+            return null;
+        }
+        command.setTimetableTemplateId(slot.getTemplateId());
+        command.setStartClock(slot.getStartClock().truncatedTo(ChronoUnit.SECONDS).toString());
+        command.setEndClock(slot.getEndClock().truncatedTo(ChronoUnit.SECONDS).toString());
+        return slot;
+    }
+
+    private void applyTimetableSnapshot(ActivityPlan plan, ActivityTimetableSlot slot) {
+        if (slot == null) {
+            return;
+        }
+        ActivityTimetableTemplate template = activityTimetableTemplateService.requireTemplate(slot.getTemplateId());
+        plan.setTimetableTemplateId(template.getId());
+        plan.setTimetableTemplateCode(template.getTemplateCode());
+        plan.setTimetableTemplateName(template.getTemplateName());
+        plan.setTimetableSlotId(slot.getId());
+        plan.setTimetableSlotPeriod(slot.getPeriodName());
+        plan.setTimetableSlotName(slot.getSlotName());
     }
 
     private List<CandidateSlot> buildCandidateSlots(ConflictCheckCommand command) {
@@ -1017,6 +1143,12 @@ public class ActivityScheduleService {
         detail.setTemplateId(occurrence.getTemplateId());
         detail.setTemplateName(occurrence.getTemplateName());
         detail.setCategory(occurrence.getCategory());
+        detail.setPlanType(occurrence.getPlanType());
+        detail.setSourceType(occurrence.getSourceType());
+        detail.setTimetableTemplateId(occurrence.getTimetableTemplateId());
+        detail.setTimetableTemplateName(occurrence.getTimetableTemplateName());
+        detail.setTimetableSlotId(occurrence.getTimetableSlotId());
+        detail.setTimetableSlotName(occurrence.getTimetableSlotName());
         detail.setBookingRuleId(occurrence.getBookingRuleId());
         detail.setBookingRuleName(occurrence.getBookingRuleName());
         detail.setTitle(occurrence.getTitle());
@@ -1077,6 +1209,8 @@ public class ActivityScheduleService {
         TimetableItem item = new TimetableItem();
         item.setItemType("OCCURRENCE");
         item.setOccurrenceId(occurrence.getId());
+        item.setPlanType(occurrence.getPlanType());
+        item.setSourceType(occurrence.getSourceType());
         item.setTitle(occurrence.getTitle());
         item.setStartTime(occurrence.getStartTime());
         item.setEndTime(occurrence.getEndTime());
@@ -1084,6 +1218,10 @@ public class ActivityScheduleService {
         item.setCapacityTotal(occurrence.getCapacityTotal());
         item.setCapacityBooked(occurrence.getCapacityBooked());
         item.setWaitingCount(occurrence.getWaitingCount());
+        item.setTimetableTemplateId(occurrence.getTimetableTemplateId());
+        item.setTimetableTemplateName(occurrence.getTimetableTemplateName());
+        item.setTimetableSlotId(occurrence.getTimetableSlotId());
+        item.setTimetableSlotName(occurrence.getTimetableSlotName());
         return item;
     }
 
@@ -1095,6 +1233,12 @@ public class ActivityScheduleService {
         summary.setTemplateId(occurrence.getTemplateId());
         summary.setTemplateName(occurrence.getTemplateName());
         summary.setCategory(occurrence.getCategory());
+        summary.setPlanType(occurrence.getPlanType());
+        summary.setSourceType(occurrence.getSourceType());
+        summary.setTimetableTemplateId(occurrence.getTimetableTemplateId());
+        summary.setTimetableTemplateName(occurrence.getTimetableTemplateName());
+        summary.setTimetableSlotId(occurrence.getTimetableSlotId());
+        summary.setTimetableSlotName(occurrence.getTimetableSlotName());
         summary.setTitle(occurrence.getTitle());
         summary.setVenueId(occurrence.getVenueId());
         summary.setVenueName(occurrence.getVenueName());
@@ -1129,6 +1273,7 @@ public class ActivityScheduleService {
         summary.setCancelReason(booking.getCancelReason());
         summary.setCheckInAt(booking.getCheckInAt());
         summary.setCheckInMethod(booking.getCheckInMethod());
+        applyReminderStatus(summary, booking.getId());
         return summary;
     }
 
@@ -1172,7 +1317,191 @@ public class ActivityScheduleService {
         detail.setCheckInAt(booking.getCheckInAt());
         detail.setCheckInMethod(booking.getCheckInMethod());
         detail.setNotice(occurrence.getNotice());
+        applyReminderStatus(detail, booking.getId());
         return detail;
+    }
+
+    private CourseEnrollmentResult createCourseEnrollmentInTransaction(UserAccount user,
+                                                                       ActivityPlan plan,
+                                                                       CourseEnrollmentCommand command) {
+        List<ActivityOccurrence> bookableOccurrences = activityOccurrenceRepository.findByPlanIdOrderByStartTimeAsc(plan.getId()).stream()
+                .filter(item -> USER_VISIBLE_OCCURRENCE_STATUSES.contains(item.getOccurrenceStatus()))
+                .filter(item -> item.getEndTime() == null || !item.getEndTime().isBefore(LocalDateTime.now()))
+                .toList();
+        if (bookableOccurrences.isEmpty()) {
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_BOOKING_NOT_BOOKABLE, "课程暂无可报名课次");
+        }
+        List<Long> occurrenceIds = bookableOccurrences.stream().map(ActivityOccurrence::getId).toList();
+        List<ActivityBooking> existing = activityBookingRepository
+                .findByUserIdAndOccurrenceIdInAndBookingStatusIn(user.getId(), occurrenceIds, EXISTING_BOOKING_STATUSES);
+        if (!existing.isEmpty()) {
+            throw new BizException(HttpStatus.CONFLICT,
+                    ErrorCodes.ACTIVITY_BOOKING_ALREADY_EXISTS, "您已报名过该课程");
+        }
+        List<BookingResult> bookings = new ArrayList<>();
+        for (ActivityOccurrence occurrence : bookableOccurrences) {
+            CreateBookingCommand subCommand = new CreateBookingCommand();
+            subCommand.setOccurrenceId(occurrence.getId());
+            subCommand.setSeatCount(1);
+            subCommand.setClientRequestId(command.getClientRequestId() + "-" + occurrence.getId());
+            bookings.add(createBookingInTransaction(user, subCommand, 1, true));
+        }
+        CourseEnrollmentResult result = new CourseEnrollmentResult();
+        result.setPlanId(plan.getId());
+        result.setTitle(plan.getTitle());
+        result.setBookingStatus("BOOKED");
+        result.setBookedOccurrenceCount(bookings.size());
+        result.setBookingIds(bookings.stream().map(BookingResult::getBookingId).toList());
+        result.setFirstStartTime(bookableOccurrences.get(0).getStartTime());
+        result.setLastEndTime(bookableOccurrences.get(bookableOccurrences.size() - 1).getEndTime());
+        return result;
+    }
+
+    private CoursePlanSummary toCoursePlanSummary(ActivityPlan plan, Long userId) {
+        List<ActivityOccurrence> occurrences = activityOccurrenceRepository.findByPlanIdOrderByStartTimeAsc(plan.getId()).stream()
+                .filter(item -> USER_VISIBLE_OCCURRENCE_STATUSES.contains(item.getOccurrenceStatus()))
+                .toList();
+        List<Long> occurrenceIds = occurrences.stream().map(ActivityOccurrence::getId).toList();
+        List<ActivityBooking> existing = occurrenceIds.isEmpty()
+                ? List.of()
+                : activityBookingRepository.findByUserIdAndOccurrenceIdInAndBookingStatusIn(userId, occurrenceIds, EXISTING_BOOKING_STATUSES);
+        CoursePlanSummary summary = new CoursePlanSummary();
+        summary.setPlanId(plan.getId());
+        summary.setPlanCode(plan.getPlanCode());
+        summary.setTitle(plan.getTitle());
+        summary.setCategory(plan.getCategory());
+        summary.setTemplateId(plan.getTemplateId());
+        summary.setTemplateName(plan.getTemplateName());
+        summary.setVenueId(plan.getVenueId());
+        summary.setVenueName(plan.getVenueName());
+        summary.setBuildingName(plan.getBuildingName());
+        summary.setRoomNo(plan.getRoomNo());
+        summary.setInstructorName(plan.getInstructorName());
+        summary.setOrganizerName(plan.getOrganizerName());
+        summary.setStartDate(plan.getStartDate());
+        summary.setEndDate(plan.getEndDate());
+        summary.setStartClock(plan.getStartClock());
+        summary.setEndClock(plan.getEndClock());
+        summary.setCapacityTotal(plan.getCapacityTotal());
+        summary.setSessionCount(occurrences.size());
+        summary.setTotalHours(occurrences.stream()
+                .filter(item -> item.getStartTime() != null && item.getEndTime() != null)
+                .mapToDouble(item -> ChronoUnit.MINUTES.between(item.getStartTime(), item.getEndTime()) / 60.0)
+                .sum());
+        summary.setRemainingCapacity(occurrences.stream()
+                .mapToInt(item -> Math.max(defaultIfNull(item.getCapacityTotal(), 0) - defaultIfNull(item.getCapacityBooked(), 0), 0))
+                .min()
+                .orElse(Math.max(defaultIfNull(plan.getCapacityTotal(), 0), 0)));
+        summary.setEnrolled(!existing.isEmpty());
+        summary.setCanEnroll(!summary.isEnrolled()
+                && !occurrences.isEmpty()
+                && summary.getRemainingCapacity() > 0
+                && "PUBLISHED".equalsIgnoreCase(plan.getPublishStatus())
+                && "ACTIVE".equalsIgnoreCase(plan.getPlanStatus()));
+        summary.setStatus(summary.isEnrolled() ? "ENROLLED" : (summary.isCanEnroll() ? "OPEN" : (summary.getRemainingCapacity() <= 0 ? "FULL" : "CLOSED")));
+        summary.setFirstStartTime(occurrences.isEmpty() ? null : occurrences.get(0).getStartTime());
+        summary.setLastEndTime(occurrences.isEmpty() ? null : occurrences.get(occurrences.size() - 1).getEndTime());
+        return summary;
+    }
+
+    private CourseEnrollmentSummary toCourseEnrollmentSummary(Long planId, List<ActivityBooking> bookings) {
+        ActivityPlan plan = activityPlanRepository.findById(planId).orElse(null);
+        if (plan == null || !"RECURRING".equalsIgnoreCase(plan.getPlanType())) {
+            return null;
+        }
+        CourseEnrollmentSummary summary = new CourseEnrollmentSummary();
+        summary.setPlanId(plan.getId());
+        summary.setTitle(plan.getTitle());
+        summary.setCategory(plan.getCategory());
+        summary.setVenueName(plan.getVenueName());
+        summary.setInstructorName(plan.getInstructorName());
+        summary.setBookingStatus(bookings.stream().anyMatch(item -> "BOOKED".equals(item.getBookingStatus())) ? "BOOKED" : bookings.get(0).getBookingStatus());
+        summary.setBookingIds(bookings.stream().map(ActivityBooking::getId).toList());
+        summary.setBookedOccurrenceCount(bookings.size());
+        summary.setEnrolledAt(bookings.stream().map(ActivityBooking::getBookedAt).filter(Objects::nonNull).min(LocalDateTime::compareTo).orElse(null));
+        summary.setFirstStartTime(bookings.stream().map(ActivityBooking::getOccurrenceStartTime).filter(Objects::nonNull).min(LocalDateTime::compareTo).orElse(null));
+        summary.setLastEndTime(bookings.stream().map(ActivityBooking::getOccurrenceEndTime).filter(Objects::nonNull).max(LocalDateTime::compareTo).orElse(null));
+        return summary;
+    }
+
+    private void copyCourseSummary(CoursePlanSummary source, CoursePlanDetail target) {
+        target.setPlanId(source.getPlanId());
+        target.setPlanCode(source.getPlanCode());
+        target.setTitle(source.getTitle());
+        target.setCategory(source.getCategory());
+        target.setTemplateId(source.getTemplateId());
+        target.setTemplateName(source.getTemplateName());
+        target.setVenueId(source.getVenueId());
+        target.setVenueName(source.getVenueName());
+        target.setBuildingName(source.getBuildingName());
+        target.setRoomNo(source.getRoomNo());
+        target.setInstructorName(source.getInstructorName());
+        target.setOrganizerName(source.getOrganizerName());
+        target.setStartDate(source.getStartDate());
+        target.setEndDate(source.getEndDate());
+        target.setStartClock(source.getStartClock());
+        target.setEndClock(source.getEndClock());
+        target.setCapacityTotal(source.getCapacityTotal());
+        target.setSessionCount(source.getSessionCount());
+        target.setTotalHours(source.getTotalHours());
+        target.setRemainingCapacity(source.getRemainingCapacity());
+        target.setStatus(source.getStatus());
+        target.setCanEnroll(source.isCanEnroll());
+        target.setEnrolled(source.isEnrolled());
+        target.setFirstStartTime(source.getFirstStartTime());
+        target.setLastEndTime(source.getLastEndTime());
+    }
+
+    private ActivityPlan requireCoursePlan(Long planId) {
+        ActivityPlan plan = activityPlanRepository.findById(planId)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND,
+                        ErrorCodes.ACTIVITY_PLAN_NOT_FOUND, "课程不存在"));
+        if (!"RECURRING".equalsIgnoreCase(plan.getPlanType())) {
+            throw new BizException(HttpStatus.NOT_FOUND,
+                    ErrorCodes.ACTIVITY_PLAN_NOT_FOUND, "课程不存在");
+        }
+        if (!"PUBLISHED".equalsIgnoreCase(plan.getPublishStatus()) || !"ACTIVE".equalsIgnoreCase(plan.getPlanStatus())) {
+            throw new BizException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    ErrorCodes.ACTIVITY_BOOKING_NOT_BOOKABLE, "课程暂未开放报名");
+        }
+        return plan;
+    }
+
+    private void applyReminderStatus(BookingSummary summary, Long bookingId) {
+        ReminderStatusView status = resolveReminderStatus(bookingId);
+        summary.setReminderStatus(status.status());
+        summary.setReminderStatusText(status.statusText());
+        summary.setReminderAuthStatus(status.authStatus());
+        summary.setReminderEnabled(status.enabled());
+        summary.setReminderNotifiedAt(status.notifiedAt());
+    }
+
+    private void applyReminderStatus(BookingDetail detail, Long bookingId) {
+        ReminderStatusView status = resolveReminderStatus(bookingId);
+        detail.setReminderStatus(status.status());
+        detail.setReminderStatusText(status.statusText());
+        detail.setReminderAuthStatus(status.authStatus());
+        detail.setReminderEnabled(status.enabled());
+        detail.setReminderNotifiedAt(status.notifiedAt());
+    }
+
+    private ReminderStatusView resolveReminderStatus(Long bookingId) {
+        Optional<WechatBookingReminderPreference> preferenceOpt = wechatBookingReminderPreferenceRepository.findByBookingId(bookingId);
+        if (preferenceOpt.isEmpty()) {
+            return new ReminderStatusView("NOT_ENABLED", "未开启提醒", null, false, null);
+        }
+        WechatBookingReminderPreference preference = preferenceOpt.get();
+        boolean enabled = preference.getEnabledFlag() != null && preference.getEnabledFlag() == 1;
+        if (preference.getNotifiedAt() != null) {
+            return new ReminderStatusView("SENT", "已发送", preference.getAuthStatus(), enabled, preference.getNotifiedAt());
+        } else if (enabled && "ACCEPT".equalsIgnoreCase(preference.getAuthStatus())) {
+            return new ReminderStatusView("ENABLED", "已开启提醒", preference.getAuthStatus(), true, null);
+        } else if ("REJECT".equalsIgnoreCase(preference.getAuthStatus()) || "BAN".equalsIgnoreCase(preference.getAuthStatus())
+                || "FILTER".equalsIgnoreCase(preference.getAuthStatus()) || "SYSTEM_ERROR".equalsIgnoreCase(preference.getAuthStatus())) {
+            return new ReminderStatusView("AUTH_REQUIRED", "授权不足", preference.getAuthStatus(), false, null);
+        }
+        return new ReminderStatusView("NOT_ENABLED", "未开启提醒", preference.getAuthStatus(), false, null);
     }
 
     private BookingResult createBookingInternal(UserAccount user, CreateBookingCommand command) {
@@ -1441,6 +1770,10 @@ public class ActivityScheduleService {
         summary.setTemplateName(plan.getTemplateName());
         summary.setTitle(plan.getTitle());
         summary.setCategory(plan.getCategory());
+        summary.setTimetableTemplateId(plan.getTimetableTemplateId());
+        summary.setTimetableTemplateName(plan.getTimetableTemplateName());
+        summary.setTimetableSlotId(plan.getTimetableSlotId());
+        summary.setTimetableSlotName(plan.getTimetableSlotName());
         summary.setVenueId(plan.getVenueId());
         summary.setVenueName(plan.getVenueName());
         summary.setBuildingName(plan.getBuildingName());
@@ -2080,6 +2413,80 @@ public class ActivityScheduleService {
         };
     }
 
+    private Specification<ActivityOccurrence> buildPublicOccurrenceSpecification(UserOccurrenceQuery query) {
+        return (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(root.get("occurrenceStatus").in(USER_VISIBLE_OCCURRENCE_STATUSES));
+            if (query.getVenueId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("venueId"), query.getVenueId()));
+            }
+            if (query.getTemplateId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("templateId"), query.getTemplateId()));
+            }
+            String category = trimToNull(query.getCategory());
+            if (category != null) {
+                predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("category")), category.toUpperCase()));
+            }
+            LocalDate startDate = query.getStartDate() == null && query.getEndDate() == null ? LocalDate.now() : query.getStartDate();
+            if (startDate != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("occurrenceDate"), startDate));
+            }
+            if (query.getEndDate() != null) {
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("occurrenceDate"), query.getEndDate()));
+            }
+            String keyword = trimToNull(query.getKeyword());
+            if (keyword != null) {
+                String likeKeyword = "%" + keyword.toLowerCase() + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("templateName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("category")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("venueName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("buildingName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("roomNo")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("instructorName")), likeKeyword)
+                ));
+            }
+            if (query.isOnlyBookable()) {
+                LocalDateTime now = LocalDateTime.now();
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("bookingOpenTime"), now));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("bookingCloseTime"), now));
+                predicates.add(criteriaBuilder.lessThan(root.get("capacityBooked"), root.get("capacityTotal")));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private Specification<ActivityPlan> buildUserCoursePlanSpecification(CoursePlanQuery query) {
+        return (root, criteriaQuery, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("planType")), "RECURRING"));
+            predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("publishStatus")), "PUBLISHED"));
+            predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("planStatus")), "ACTIVE"));
+            if (query.getVenueId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("venueId"), query.getVenueId()));
+            }
+            String category = trimToNull(query.getCategory());
+            if (category != null) {
+                predicates.add(criteriaBuilder.equal(criteriaBuilder.upper(root.get("category")), category.toUpperCase()));
+            }
+            String keyword = trimToNull(query.getKeyword());
+            if (keyword != null) {
+                String likeKeyword = "%" + keyword.toLowerCase() + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("templateName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("category")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("venueName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("buildingName")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("roomNo")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("instructorName")), likeKeyword)
+                ));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
     private Specification<ActivityTemplate> buildTemplateSpecification(ActivityTemplateQuery query) {
         return (root, criteriaQuery, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -2296,6 +2703,7 @@ public class ActivityScheduleService {
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
         TimetableItem item = new TimetableItem();
         item.setItemType("BLOCK");
+        item.setSourceType("BLOCK");
         item.setTitle(block.getBlockName());
         item.setStartTime(block.getStartTime().isBefore(dayStart) ? dayStart : block.getStartTime());
         item.setEndTime(block.getEndTime().isAfter(dayEnd) ? dayEnd : block.getEndTime());
@@ -2372,6 +2780,20 @@ public class ActivityScheduleService {
 
     private Integer defaultIfNull(Integer value, Integer defaultValue) {
         return value == null ? defaultValue : value;
+    }
+
+    private <T> PageResponse<T> paginateList(List<T> records, int page, int size) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.max(size, 1);
+        int from = Math.min((safePage - 1) * safeSize, records.size());
+        int to = Math.min(from + safeSize, records.size());
+        return PageResponse.<T>builder()
+                .records(records.subList(from, to))
+                .total(records.size())
+                .page(safePage)
+                .size(safeSize)
+                .pageSize(safeSize)
+                .build();
     }
 
     private boolean contains(String text, String keyword) {
@@ -2576,6 +2998,8 @@ public class ActivityScheduleService {
         private Long bookingRuleId;
         private String title;
         private Long venueId;
+        private Long timetableTemplateId;
+        private Long timetableSlotId;
         private LocalDate startDate;
         private LocalDate endDate;
         private String startClock;
@@ -2601,6 +3025,8 @@ public class ActivityScheduleService {
         private Long templateId;
         private String title;
         private Long venueId;
+        private Long timetableTemplateId;
+        private Long timetableSlotId;
         private LocalDateTime startTime;
         private LocalDateTime endTime;
         private LocalDate startDate;
@@ -2807,6 +3233,10 @@ public class ActivityScheduleService {
         private String templateName;
         private String title;
         private String category;
+        private Long timetableTemplateId;
+        private String timetableTemplateName;
+        private Long timetableSlotId;
+        private String timetableSlotName;
         private Long venueId;
         private String venueName;
         private String buildingName;
@@ -2873,6 +3303,8 @@ public class ActivityScheduleService {
     public static class TimetableItem {
         private String itemType;
         private Long occurrenceId;
+        private String planType;
+        private String sourceType;
         private String title;
         private LocalDateTime startTime;
         private LocalDateTime endTime;
@@ -2880,6 +3312,10 @@ public class ActivityScheduleService {
         private Integer capacityTotal;
         private Integer capacityBooked;
         private Integer waitingCount;
+        private Long timetableTemplateId;
+        private String timetableTemplateName;
+        private Long timetableSlotId;
+        private String timetableSlotName;
         private Long blockId;
         private String blockType;
         private String blockReason;
@@ -2906,6 +3342,12 @@ public class ActivityScheduleService {
         private Long templateId;
         private String templateName;
         private String category;
+        private String planType;
+        private String sourceType;
+        private Long timetableTemplateId;
+        private String timetableTemplateName;
+        private Long timetableSlotId;
+        private String timetableSlotName;
         private String title;
         private Long venueId;
         private String venueName;
@@ -2928,6 +3370,12 @@ public class ActivityScheduleService {
         private Long templateId;
         private String templateName;
         private String category;
+        private String planType;
+        private String sourceType;
+        private Long timetableTemplateId;
+        private String timetableTemplateName;
+        private Long timetableSlotId;
+        private String timetableSlotName;
         private Long bookingRuleId;
         private String bookingRuleName;
         private String title;
@@ -3009,6 +3457,90 @@ public class ActivityScheduleService {
     }
 
     @Data
+    public static class CoursePlanQuery {
+        private Long venueId;
+        private String category;
+        private String keyword;
+        private int page = 1;
+        private int size = 10;
+    }
+
+    @Data
+    public static class CoursePlanSummary {
+        private Long planId;
+        private String planCode;
+        private String title;
+        private String category;
+        private Long templateId;
+        private String templateName;
+        private Long venueId;
+        private String venueName;
+        private String buildingName;
+        private String roomNo;
+        private String instructorName;
+        private String organizerName;
+        private LocalDate startDate;
+        private LocalDate endDate;
+        private String startClock;
+        private String endClock;
+        private Integer capacityTotal;
+        private Integer sessionCount;
+        private Double totalHours;
+        private Integer remainingCapacity;
+        private String status;
+        private boolean canEnroll;
+        private boolean enrolled;
+        private LocalDateTime firstStartTime;
+        private LocalDateTime lastEndTime;
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    public static class CoursePlanDetail extends CoursePlanSummary {
+        private String notice;
+        private List<UserOccurrenceItem> occurrences = new ArrayList<>();
+    }
+
+    @Data
+    public static class CourseEnrollmentCommand {
+        private Long planId;
+        private String clientRequestId;
+    }
+
+    @Data
+    public static class CourseEnrollmentResult {
+        private Long planId;
+        private String title;
+        private String bookingStatus;
+        private Integer bookedOccurrenceCount;
+        private List<Long> bookingIds = new ArrayList<>();
+        private LocalDateTime firstStartTime;
+        private LocalDateTime lastEndTime;
+    }
+
+    @Data
+    public static class CourseEnrollmentQuery {
+        private String keyword;
+        private int page = 1;
+        private int size = 10;
+    }
+
+    @Data
+    public static class CourseEnrollmentSummary {
+        private Long planId;
+        private String title;
+        private String category;
+        private String venueName;
+        private String instructorName;
+        private String bookingStatus;
+        private Integer bookedOccurrenceCount;
+        private List<Long> bookingIds = new ArrayList<>();
+        private LocalDateTime enrolledAt;
+        private LocalDateTime firstStartTime;
+        private LocalDateTime lastEndTime;
+    }
+
+    @Data
     public static class CreateBookingCommand {
         private Long occurrenceId;
         private Integer seatCount;
@@ -3049,6 +3581,11 @@ public class ActivityScheduleService {
         private String cancelReason;
         private LocalDateTime checkInAt;
         private String checkInMethod;
+        private String reminderStatus;
+        private String reminderStatusText;
+        private String reminderAuthStatus;
+        private boolean reminderEnabled;
+        private LocalDateTime reminderNotifiedAt;
     }
 
     @Data
@@ -3081,6 +3618,18 @@ public class ActivityScheduleService {
         private LocalDateTime checkInAt;
         private String checkInMethod;
         private String notice;
+        private String reminderStatus;
+        private String reminderStatusText;
+        private String reminderAuthStatus;
+        private boolean reminderEnabled;
+        private LocalDateTime reminderNotifiedAt;
+    }
+
+    private record ReminderStatusView(String status,
+                                      String statusText,
+                                      String authStatus,
+                                      boolean enabled,
+                                      LocalDateTime notifiedAt) {
     }
 
     @Data

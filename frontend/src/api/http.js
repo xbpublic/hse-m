@@ -9,6 +9,14 @@ const withBase = (path) => {
   return `${normalizedBase}${normalizedPath}` || normalizedPath
 }
 
+const clearAuthStorage = () => {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refreshToken')
+  localStorage.removeItem('accessExpiresIn')
+  localStorage.removeItem('refreshExpiresIn')
+  localStorage.removeItem('authUser')
+}
+
 const http = axios.create({
   baseURL: apiBaseUrl,
   timeout: 15000
@@ -27,17 +35,29 @@ http.interceptors.response.use(
     }
     const payload = response.data
     if (payload?.success === false) {
-      return Promise.reject(new Error(payload.message || '请求失败'))
+      const error = new Error(payload.message || '请求失败')
+      error.code = payload.code
+      error.responsePayload = payload
+      return Promise.reject(error)
     }
     return payload
   },
   (error) => {
+    const payload = error.response?.data
+    if (payload?.message) {
+      error.message = payload.message
+      error.code = payload.code
+      error.responsePayload = payload
+    }
     if (error.response?.status === 401) {
-      localStorage.removeItem('token')
-      location.href = withBase('/login')
+      clearAuthStorage()
+      if (!location.pathname.endsWith('/login')) {
+        location.href = withBase('/login')
+      }
     }
     return Promise.reject(error)
   }
 )
 
+export { clearAuthStorage }
 export default http

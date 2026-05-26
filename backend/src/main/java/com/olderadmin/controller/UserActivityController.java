@@ -12,8 +12,10 @@ import com.olderadmin.service.ActivityScheduleService;
 import com.olderadmin.service.OperationLogService;
 import com.olderadmin.service.QrCodeTicketService;
 import com.olderadmin.service.UserAccountAccessService;
+import com.olderadmin.service.WechatActivityReminderService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +38,7 @@ public class UserActivityController {
     private final ActivityScheduleService activityScheduleService;
     private final QrCodeTicketService qrCodeTicketService;
     private final UserAccountAccessService userAccountAccessService;
+    private final WechatActivityReminderService wechatActivityReminderService;
     private final OperationLogService operationLogService;
     private final RequestSourceResolver requestSourceResolver;
 
@@ -134,6 +137,28 @@ public class UserActivityController {
         return ApiResponse.ok(result);
     }
 
+    @PostMapping("/activity-bookings/{bookingId}/reminder-subscription")
+    @PreAuthorize("hasRole('ELDER')")
+    public ApiResponse<WechatActivityReminderService.BookingReminderSubscriptionStatus> recordBookingReminderSubscription(
+            @PathVariable Long bookingId,
+            @RequestBody BookingReminderSubscriptionRequest request,
+            HttpServletRequest httpServletRequest) {
+        UserAccount account = userAccountAccessService.currentAccount();
+        userAccountAccessService.ensureVerifiedForBusiness(account);
+        WechatActivityReminderService.SubscriptionAuthorizationCommand command =
+                new WechatActivityReminderService.SubscriptionAuthorizationCommand();
+        command.setTemplateId(request.getTemplateId());
+        command.setAuthStatus(request.getAuthStatus());
+        command.setSource(request.getSource());
+        command.setRawResult(request.getRawResult());
+        WechatActivityReminderService.BookingReminderSubscriptionStatus status =
+                wechatActivityReminderService.recordBookingAuthorization(account.getId(), bookingId, command);
+        saveLog(account, "更新预约活动提醒", httpServletRequest,
+                "bookingId=" + bookingId + ";templateId=" + status.getTemplateId() + ";authStatus=" + status.getAuthStatus()
+                        + ";immediateSendStatus=" + status.getImmediateSendStatus());
+        return ApiResponse.ok(status);
+    }
+
     @PatchMapping("/activity-bookings/{bookingId}/cancel")
     @PreAuthorize("hasRole('ELDER')")
     public ApiResponse<ActivityScheduleService.BookingSummary> cancelBooking(
@@ -157,5 +182,13 @@ public class UserActivityController {
                 : (SecurityUtils.currentUser() == null ? "UNKNOWN" : SecurityUtils.currentUser().getRealName());
         operationLogService.save(operator, "用户端活动预约", action, "SUCCESS", sourceInfo,
                 operationLogService.buildDetail(operator + "(" + account.getId() + ")", "userActivity", null, extra));
+    }
+
+    @Data
+    public static class BookingReminderSubscriptionRequest {
+        private String templateId;
+        private String authStatus;
+        private String source;
+        private String rawResult;
     }
 }

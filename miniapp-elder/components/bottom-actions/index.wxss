@@ -1,0 +1,13 @@
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 18rpx;
+  background: rgba(252,250,239,.96);
+  border-top: 1rpx solid #DED8C9;
+}

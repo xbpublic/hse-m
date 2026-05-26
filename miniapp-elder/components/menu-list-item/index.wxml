@@ -1,0 +1,9 @@
+<button class="item" bindtap="tap">
+  <view class="icon">{{icon || '·'}}</view>
+  <view class="main">
+    <view class="title">{{title}}</view>
+    <view class="desc">{{desc}}</view>
+  </view>
+  <view wx:if="{{badge}}" class="badge">{{badge}}</view>
+  <view class="arrow">›</view>
+</button>

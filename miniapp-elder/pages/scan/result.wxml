@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="nav"><view class="nav-action" bindtap="goScan">‹</view><view class="nav-title">扫码结果</view><view class="nav-action"></view></view>
+  <view class="content center">
+    <view class="success-mark">!</view>
+    <view class="section-title">{{title}}</view>
+    <view class="muted">{{content}}</view>
+    <oa-button text="返回首页" variant="primary" bind:tap="goHome"></oa-button>
+    <oa-button text="重新扫码" variant="secondary" bind:tap="goScan"></oa-button>
+  </view>
+</view>

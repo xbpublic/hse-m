@@ -1,0 +1,9 @@
+<button class="resource {{active ? 'active' : ''}}" bindtap="select">
+  <view>
+    <oa-status-tag text="{{item.categoryText || item.category || '资源'}}" variant="{{item.category || 'facility'}}"></oa-status-tag>
+    <view class="title">{{item.title}}</view>
+    <view class="desc">{{item.venueName || '活动中心'}} {{item.roomNo || ''}}</view>
+    <view class="desc">{{item.timeText || ''}}</view>
+  </view>
+  <oa-quota-tag remaining="{{item.remainingCapacity}}" total="{{item.capacityTotal}}" state="{{item.remainingCapacity <= 0 ? 'full' : (item.remainingCapacity <= 3 ? 'low' : 'normal')}}"></oa-quota-tag>
+</button>

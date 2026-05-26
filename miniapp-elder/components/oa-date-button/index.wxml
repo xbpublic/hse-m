@@ -1,0 +1,4 @@
+<button class="date {{selected ? 'selected' : ''}} {{disabled ? 'disabled' : ''}}" bindtap="handleTap">
+  <text>{{label}}</text>
+  <text class="sub">{{subLabel}}</text>
+</button>

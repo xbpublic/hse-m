@@ -30,6 +30,12 @@ public interface ActivityOccurrenceRepository extends JpaRepository<ActivityOccu
 
     List<ActivityOccurrence> findByOccurrenceDateBetweenOrderByVenueIdAscStartTimeAsc(LocalDate startDate, LocalDate endDate);
 
+    long countByOccurrenceDateBetween(LocalDate startDate, LocalDate endDate);
+
+    long countByOccurrenceDateBetweenAndOccurrenceStatusIn(LocalDate startDate,
+                                                           LocalDate endDate,
+                                                           Collection<String> occurrenceStatuses);
+
     List<ActivityOccurrence> findByOccurrenceDateBetweenOrderByIdAsc(LocalDate startDate, LocalDate endDate, Pageable pageable);
 
     List<ActivityOccurrence> findByOccurrenceDateBetweenAndVenueIdOrderByStartTimeAsc(LocalDate startDate, LocalDate endDate, Long venueId);

@@ -13,9 +13,17 @@ backend/*.log
 # runtime and test artifacts
 runtime-logs/
 .playwright-cli/
+.figma-cache/
+output/
+dist/
+.codex-temp-index
+figma-*.png
+output-figma-*.png
+frontend/*-after-click.png
 *.log
 *.tmp
 *.bak
+*.err.log
 
 # archives and local binary backups
 *.rar
@@ -30,6 +38,11 @@ runtime-logs/
 *.key
 *.p12
 *.jks
+frontend/playwright-storage.json
+output/playwright/storage-state.json
+frontend/ui-redesign-prototype/
+miniapp-elder/project.private.config.json
+miniapp-auth-test/project.private.config.json
 阿里云服务器登录.txt
 微信授权登录报错/
 报错.txt

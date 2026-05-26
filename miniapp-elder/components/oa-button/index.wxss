@@ -1,0 +1,20 @@
+.oa-button {
+  min-height: 88rpx;
+  border-radius: 12rpx;
+  padding: 0 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  font-size: 30rpx;
+  font-weight: 800;
+  border: 1rpx solid #DED8C9;
+}
+.large { min-height: 96rpx; font-size: 32rpx; }
+.small { min-height: 68rpx; font-size: 26rpx; padding: 0 20rpx; }
+.primary { background: #FF6D00; color: #fff; border-color: #FF6D00; }
+.secondary { background: #fff; color: #0E1140; }
+.ghost { background: #F4F1E8; color: #0E1140; }
+.text { background: transparent; color: #FF6D00; border-color: transparent; }
+.danger { background: #BA1A1A; color: #fff; border-color: #BA1A1A; }
+.is-disabled { opacity: .48; }

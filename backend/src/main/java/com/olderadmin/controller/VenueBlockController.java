@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +50,19 @@ public class VenueBlockController {
         operationLogService.save(SecurityUtils.currentUser().getRealName(), "场地管理", "新增场地封场", "SUCCESS", sourceInfo,
                 operationLogService.buildDetail(saved.getBlockName(), "adminVenueBlock", null,
                         "venueId=" + saved.getVenueId() + ";blockType=" + saved.getBlockType() + ";startTime=" + saved.getStartTime()));
+        return ApiResponse.ok(saved);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
+    public ApiResponse<VenueBlockService.VenueBlockResponse> update(@PathVariable Long id,
+                                                                    @Valid @RequestBody VenueBlockRequest request,
+                                                                    HttpServletRequest httpServletRequest) {
+        VenueBlockService.VenueBlockResponse saved = venueBlockService.update(id, request);
+        RequestSourceInfo sourceInfo = requestSourceResolver.resolve(httpServletRequest);
+        operationLogService.save(SecurityUtils.currentUser().getRealName(), "场地管理", "编辑场地封场", "SUCCESS", sourceInfo,
+                operationLogService.buildDetail(saved.getBlockName(), "adminVenueBlock", null,
+                        "blockId=" + saved.getId() + ";venueId=" + saved.getVenueId() + ";blockType=" + saved.getBlockType()));
         return ApiResponse.ok(saved);
     }
 

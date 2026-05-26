@@ -1,0 +1,16 @@
+.empty {
+  padding: 56rpx 28rpx;
+  border-radius: 14rpx;
+  background: #fff;
+  border: 1rpx dashed #DED8C9;
+  text-align: center;
+}
+.mark {
+  width: 84rpx;
+  height: 84rpx;
+  margin: 0 auto 20rpx;
+  border-radius: 42rpx;
+  background: #F4F1E8;
+}
+.title { color: #0E1140; font-size: 32rpx; font-weight: 900; }
+.desc { margin-top: 12rpx; color: #6F6B5F; font-size: 26rpx; line-height: 1.5; }

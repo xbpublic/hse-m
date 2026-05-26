@@ -29,6 +29,10 @@ public class ActivityPlanConflictCheckRequest {
     @NotNull(message = "场地ID不能为空")
     private Long venueId;
 
+    private Long timetableTemplateId;
+
+    private Long timetableSlotId;
+
     private LocalDateTime startTime;
 
     private LocalDateTime endTime;

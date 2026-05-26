@@ -8,9 +8,11 @@ import com.olderadmin.repository.UserAccountRepository;
 import com.olderadmin.repository.UserAuthBindingRepository;
 import com.olderadmin.repository.WechatSubscriptionSendLogRepository;
 import com.olderadmin.service.WechatActivityReminderService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -41,32 +43,51 @@ class WechatActivityReminderServiceTest {
     @Autowired
     private WechatSubscriptionSendLogRepository sendLogRepository;
 
-    @Test
-    void sameUserSameReminderBatchShouldOnlySendOnce() {
-        String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-        LocalDate reminderDate = uniqueReminderDate();
-        UserAccount elder = createApprovedWechatElder(unique);
-        acceptReminderSubscription(elder.getId());
-        createBooking(elder.getId(), 880001L, "太极晨练" + unique, reminderDate.atTime(9, 0), "booking-a-" + unique);
-        createBooking(elder.getId(), 880002L, "健康课堂" + unique, reminderDate.atTime(14, 0), "booking-b-" + unique);
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
-        WechatActivityReminderService.ReminderRunSummary first = reminderService.sendReminders("TODAY", reminderDate);
-
-        assertEquals(1, first.getCandidateUserCount());
-        assertEquals(2, first.getCandidateBookingCount());
-        assertEquals(1, first.getSentCount());
-        assertEquals(1, sendLogRepository.countByBatchKeyAndSendStatus(first.getBatchKey(), "SENT"));
-
-        WechatActivityReminderService.ReminderRunSummary second = reminderService.sendReminders("TODAY", reminderDate);
-
-        assertEquals(0, second.getSentCount());
-        assertEquals(1, second.getDuplicateCount());
-        assertEquals(1, sendLogRepository.countByBatchKeyAndSendStatus(first.getBatchKey(), "SENT"));
+    @BeforeEach
+    void ensureBookingLevelReminderSchema() {
+        ensureColumn("wechat_subscription_send_log", "booking_id",
+                "ALTER TABLE wechat_subscription_send_log ADD COLUMN booking_id BIGINT NULL AFTER user_id");
+        ensureColumn("wechat_subscription_send_log", "occurrence_id",
+                "ALTER TABLE wechat_subscription_send_log ADD COLUMN occurrence_id BIGINT NULL AFTER booking_id");
+        dropIndexIfExists("wechat_subscription_send_log", "uk_wechat_sub_send_batch_user_template");
+        ensureIndex("wechat_subscription_send_log", "uk_wechat_sub_send_batch_booking_template",
+                "CREATE UNIQUE INDEX uk_wechat_sub_send_batch_booking_template ON wechat_subscription_send_log (batch_key, booking_id, template_id)");
+        ensureIndex("wechat_subscription_send_log", "idx_wechat_sub_send_booking",
+                "CREATE INDEX idx_wechat_sub_send_booking ON wechat_subscription_send_log (booking_id, send_status)");
     }
 
     @Test
-    void userWithoutSubscriptionShouldBeSkippedAndLogged() {
-        String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+    void sameUserMultipleBookingsShouldSendOneMessagePerBookingAndDeduplicateSameBatch() {
+        String unique = unique();
+        LocalDate reminderDate = uniqueReminderDate();
+        UserAccount elder = createApprovedWechatElder(unique);
+        ActivityBooking bookingA = createBooking(elder.getId(), 880001L, "太极晨练" + unique, reminderDate.atTime(9, 0), "booking-a-" + unique);
+        ActivityBooking bookingB = createBooking(elder.getId(), 880002L, "健康课堂" + unique, reminderDate.atTime(14, 0), "booking-b-" + unique);
+        ActivityBooking bookingC = createBooking(elder.getId(), 880003L, "书画活动" + unique, reminderDate.atTime(16, 0), "booking-c-" + unique);
+        acceptBookingReminderSubscription(elder.getId(), bookingA.getId());
+        acceptBookingReminderSubscription(elder.getId(), bookingB.getId());
+        acceptBookingReminderSubscription(elder.getId(), bookingC.getId());
+
+        WechatActivityReminderService.ReminderRunSummary first = reminderService.sendReminders("TOMORROW", reminderDate);
+
+        assertEquals(1, first.getCandidateUserCount());
+        assertEquals(3, first.getCandidateBookingCount());
+        assertEquals(3, first.getSentCount());
+        assertEquals(3, sendLogRepository.countByBatchKeyAndSendStatus(first.getBatchKey(), "SENT"));
+
+        WechatActivityReminderService.ReminderRunSummary second = reminderService.sendReminders("TOMORROW", reminderDate);
+
+        assertEquals(0, second.getSentCount());
+        assertEquals(3, second.getDuplicateCount());
+        assertEquals(3, sendLogRepository.countByBatchKeyAndSendStatus(first.getBatchKey(), "SENT"));
+    }
+
+    @Test
+    void bookingWithoutBookingLevelSubscriptionShouldBeSkippedAndLogged() {
+        String unique = unique();
         LocalDate reminderDate = uniqueReminderDate();
         UserAccount elder = createApprovedWechatElder(unique);
         createBooking(elder.getId(), 880101L, "书画活动" + unique, reminderDate.atTime(10, 0), "booking-skip-" + unique);
@@ -74,6 +95,39 @@ class WechatActivityReminderServiceTest {
         WechatActivityReminderService.ReminderRunSummary summary = reminderService.sendReminders("TOMORROW", reminderDate);
 
         assertEquals(1, summary.getCandidateUserCount());
+        assertEquals(1, summary.getCandidateBookingCount());
+        assertEquals(0, summary.getSentCount());
+        assertEquals(1, summary.getSkippedCount());
+        assertEquals(1, sendLogRepository.countByBatchKeyAndSendStatus(summary.getBatchKey(), "SKIPPED_NO_SUBSCRIPTION"));
+    }
+
+    @Test
+    void sentBookingShouldNotBeSentAgainInTodayBatch() {
+        String unique = unique();
+        LocalDate reminderDate = uniqueReminderDate();
+        UserAccount elder = createApprovedWechatElder(unique);
+        ActivityBooking booking = createBooking(elder.getId(), 880201L, "瑜伽活动" + unique, reminderDate.atTime(9, 30), "booking-once-" + unique);
+        acceptBookingReminderSubscription(elder.getId(), booking.getId());
+
+        WechatActivityReminderService.ReminderRunSummary tomorrow = reminderService.sendReminders("TOMORROW", reminderDate);
+        WechatActivityReminderService.ReminderRunSummary today = reminderService.sendReminders("TODAY", reminderDate);
+
+        assertEquals(1, tomorrow.getSentCount());
+        assertEquals(0, today.getSentCount());
+        assertEquals(1, today.getDuplicateCount());
+        assertTrue(sendLogRepository.existsByBookingIdAndTemplateIdAndSendStatus(booking.getId(), "TEST_ACTIVITY_REMINDER_TEMPLATE", "SENT"));
+    }
+
+    @Test
+    void rejectedBookingSubscriptionShouldNotSend() {
+        String unique = unique();
+        LocalDate reminderDate = uniqueReminderDate();
+        UserAccount elder = createApprovedWechatElder(unique);
+        ActivityBooking booking = createBooking(elder.getId(), 880301L, "舞蹈活动" + unique, reminderDate.atTime(15, 0), "booking-reject-" + unique);
+        recordBookingReminderSubscription(elder.getId(), booking.getId(), "reject");
+
+        WechatActivityReminderService.ReminderRunSummary summary = reminderService.sendReminders("TODAY", reminderDate);
+
         assertEquals(0, summary.getSentCount());
         assertEquals(1, summary.getSkippedCount());
         assertEquals(1, sendLogRepository.countByBatchKeyAndSendStatus(summary.getBatchKey(), "SKIPPED_NO_SUBSCRIPTION"));
@@ -100,18 +154,25 @@ class WechatActivityReminderServiceTest {
         return saved;
     }
 
-    private void acceptReminderSubscription(Long userId) {
-        WechatActivityReminderService.SubscriptionAuthorizationCommand command =
-                new WechatActivityReminderService.SubscriptionAuthorizationCommand();
-        command.setTemplateId("TEST_ACTIVITY_REMINDER_TEMPLATE");
-        command.setAuthStatus("accept");
-        command.setSource("test");
-        command.setRawResult("{\"TEST_ACTIVITY_REMINDER_TEMPLATE\":\"accept\"}");
-        WechatActivityReminderService.ReminderSubscriptionStatus status = reminderService.recordAuthorization(userId, command);
+    private void acceptBookingReminderSubscription(Long userId, Long bookingId) {
+        WechatActivityReminderService.BookingReminderSubscriptionStatus status =
+                recordBookingReminderSubscription(userId, bookingId, "accept");
         assertTrue(status.isEnabled());
     }
 
-    private void createBooking(Long userId, Long occurrenceId, String title, LocalDateTime startTime, String clientRequestId) {
+    private WechatActivityReminderService.BookingReminderSubscriptionStatus recordBookingReminderSubscription(Long userId,
+                                                                                                             Long bookingId,
+                                                                                                             String authStatus) {
+        WechatActivityReminderService.SubscriptionAuthorizationCommand command =
+                new WechatActivityReminderService.SubscriptionAuthorizationCommand();
+        command.setTemplateId("TEST_ACTIVITY_REMINDER_TEMPLATE");
+        command.setAuthStatus(authStatus);
+        command.setSource("test");
+        command.setRawResult("{\"TEST_ACTIVITY_REMINDER_TEMPLATE\":\"" + authStatus + "\"}");
+        return reminderService.recordBookingAuthorization(userId, bookingId, command);
+    }
+
+    private ActivityBooking createBooking(Long userId, Long occurrenceId, String title, LocalDateTime startTime, String clientRequestId) {
         ActivityBooking booking = new ActivityBooking();
         booking.setBookingNo("WB" + UUID.randomUUID().toString().replace("-", "").substring(0, 18).toUpperCase());
         booking.setOccurrenceId(occurrenceId);
@@ -131,10 +192,51 @@ class WechatActivityReminderServiceTest {
         booking.setBookingSource("WECHAT");
         booking.setClientRequestId(clientRequestId);
         booking.setBookedAt(LocalDateTime.now());
-        activityBookingRepository.saveAndFlush(booking);
+        return activityBookingRepository.saveAndFlush(booking);
     }
 
     private LocalDate uniqueReminderDate() {
         return LocalDate.of(2035, 1, 1).plusDays(Math.abs(UUID.randomUUID().hashCode()) % 3000);
+    }
+
+    private String unique() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+    }
+
+    private void ensureColumn(String tableName, String columnName, String ddl) {
+        Integer count = jdbcTemplate.queryForObject("""
+                select count(*)
+                from information_schema.columns
+                where table_schema = database()
+                  and table_name = ?
+                  and column_name = ?
+                """, Integer.class, tableName, columnName);
+        if (count == null || count == 0) {
+            jdbcTemplate.execute(ddl);
+        }
+    }
+
+    private void dropIndexIfExists(String tableName, String indexName) {
+        Integer count = indexCount(tableName, indexName);
+        if (count != null && count > 0) {
+            jdbcTemplate.execute("DROP INDEX " + indexName + " ON " + tableName);
+        }
+    }
+
+    private void ensureIndex(String tableName, String indexName, String ddl) {
+        Integer count = indexCount(tableName, indexName);
+        if (count == null || count == 0) {
+            jdbcTemplate.execute(ddl);
+        }
+    }
+
+    private Integer indexCount(String tableName, String indexName) {
+        return jdbcTemplate.queryForObject("""
+                select count(distinct index_name)
+                from information_schema.statistics
+                where table_schema = database()
+                  and table_name = ?
+                  and index_name = ?
+                """, Integer.class, tableName, indexName);
     }
 }
