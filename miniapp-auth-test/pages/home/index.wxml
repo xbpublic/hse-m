@@ -1,0 +1,97 @@
+<view class="figma-page home-page">
+  <view class="status-bar">
+    <text class="status-time">9:41</text>
+    <view class="status-icons">
+      <image class="status-icon signal" src="{{assets.signal}}" mode="aspectFit" />
+      <image class="status-icon wifi" src="{{assets.wifi}}" mode="aspectFit" />
+      <image class="status-icon battery" src="{{assets.battery}}" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="top-appbar">
+    <image class="top-menu" src="{{assets.menu}}" mode="aspectFit" />
+    <text class="top-title">榆你同行</text>
+    <view class="capsule">
+      <image class="capsule-more" src="{{assets.more}}" mode="aspectFit" />
+      <view class="capsule-divider"></view>
+      <image class="capsule-circle" src="{{assets.circle}}" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="main-content">
+    <view class="member-card">
+      <view class="member-row">
+        <view class="profile-col">
+          <view class="avatar-ring">
+            <image class="avatar" src="{{assets.avatar}}" mode="aspectFill" />
+          </view>
+          <view class="diamonds">
+            <image wx:for="{{diamonds}}" wx:key="*this" class="diamond" src="{{assets.diamond}}" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view class="identity-col">
+          <text class="member-name">张三丰</text>
+          <text class="member-badge">有效会员</text>
+          <text class="member-id">ID: 4882-9910</text>
+        </view>
+
+        <view class="qr-col">
+          <view class="qr-box">
+            <image class="qr-image" src="{{assets.qr}}" mode="aspectFit" />
+          </view>
+          <text class="qr-caption">扫码入场</text>
+        </view>
+      </view>
+      <text class="valid-date">有效期至：2026年12月</text>
+    </view>
+
+    <view class="notice-card">
+      <view class="notice-icon-wrap">
+        <image class="notice-icon" src="{{assets.bell}}" mode="aspectFit" />
+      </view>
+      <view class="notice-copy">
+        <text class="notice-title">温馨提示</text>
+        <text class="notice-text">您的乒乓球活动将在2小时后开始。</text>
+      </view>
+    </view>
+
+    <view class="recent-section">
+      <view class="section-head">
+        <text class="section-title">最近预约</text>
+        <text class="section-link">查看全部</text>
+      </view>
+      <scroll-view class="reservation-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="reservation-strip">
+          <view wx:for="{{reservations}}" wx:key="place" class="reservation-card">
+            <view class="reservation-top">
+              <view class="reservation-type">
+                <image class="reservation-icon" src="{{item.icon}}" mode="aspectFit" />
+                <text class="reservation-name">{{item.type}}</text>
+              </view>
+              <text class="reservation-status {{item.statusClass}}">{{item.status}}</text>
+            </view>
+            <text class="reservation-place">{{item.place}}</text>
+            <text class="reservation-date">{{item.date}}</text>
+            <text class="reservation-time">{{item.time}}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item">
+      <image class="nav-icon scan-icon" src="{{assets.scan}}" mode="aspectFit" />
+      <text class="nav-label">扫一扫</text>
+    </view>
+    <view class="nav-item nav-active">
+      <image class="nav-active-icon" src="{{assets.book}}" mode="aspectFit" />
+      <text class="nav-active-label">预约</text>
+    </view>
+    <view class="nav-item">
+      <image class="nav-icon profile-icon" src="{{assets.profile}}" mode="aspectFit" />
+      <text class="nav-label">我的</text>
+    </view>
+  </view>
+</view>

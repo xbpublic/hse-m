@@ -1,0 +1,1958 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>统一预约页多布局方案稿</title>
+  <style>
+    :root {
+      --blue: #0e1140;
+      --orange: #ff6d00;
+      --cream: #fcfaef;
+      --paper: #ffffff;
+      --line: #efe2c9;
+      --line-strong: #e5d2b1;
+      --muted: #6f6b5f;
+      --muted-2: #8a867a;
+      --disabled-bg: #f2f1ec;
+      --disabled-text: #8a867a;
+      --orange-soft: #fff4e8;
+      --blue-soft: #e8ecff;
+      --shadow: 0 20px 50px rgba(14, 17, 64, 0.13);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #f5f1e8;
+      color: var(--blue);
+    }
+
+    .page {
+      padding: 32px;
+    }
+
+    .intro {
+      max-width: 1280px;
+      margin: 0 auto 24px;
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(320px, 460px);
+      gap: 24px;
+      align-items: end;
+    }
+
+    .intro h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .intro p {
+      margin: 0;
+      color: #3d3a33;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .legend {
+      background: #fff;
+      border: 1px solid rgba(14, 17, 64, 0.08);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #3d3a33;
+    }
+
+    .legend-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .swatch {
+      height: 22px;
+      border-radius: 7px;
+      border: 1px solid rgba(14, 17, 64, 0.12);
+    }
+
+    .board {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+      gap: 28px;
+      align-items: start;
+    }
+
+    .case {
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+    }
+
+    .case-note {
+      width: 390px;
+      min-height: 118px;
+      background: #fff;
+      border: 1px solid rgba(14, 17, 64, 0.08);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 30px rgba(14, 17, 64, 0.06);
+    }
+
+    .case-note h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      line-height: 1.3;
+      letter-spacing: 0;
+    }
+
+    .case-note p {
+      margin: 0;
+      color: #3d3a33;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .phone {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      border-radius: 28px;
+      background: var(--cream);
+      box-shadow: var(--shadow);
+      position: relative;
+      border: 1px solid rgba(14, 17, 64, 0.08);
+    }
+
+    .status {
+      height: 34px;
+      padding: 12px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .sys {
+      display: flex;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .sys i {
+      display: block;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--blue);
+    }
+
+    .sys i:first-child {
+      width: 18px;
+    }
+
+    .sys i:last-child {
+      width: 24px;
+    }
+
+    .nav {
+      height: 58px;
+      padding: 8px 24px 0;
+      display: grid;
+      grid-template-columns: 48px 1fr 92px;
+      align-items: center;
+    }
+
+    .back {
+      width: 42px;
+      height: 42px;
+      border: 0;
+      background: transparent;
+      position: relative;
+    }
+
+    .back::before,
+    .back::after {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 20px;
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--blue);
+      transform-origin: left center;
+    }
+
+    .back::before {
+      transform: rotate(-45deg);
+    }
+
+    .back::after {
+      transform: rotate(45deg);
+    }
+
+    .title {
+      margin: 0;
+      text-align: center;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .chip {
+      min-width: 64px;
+      min-height: 26px;
+      border-radius: 99px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .chip.member {
+      justify-self: end;
+      height: 32px;
+      background: #fff;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    .chip.blue {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .chip.orange {
+      background: var(--orange-soft);
+      color: var(--orange);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 68px;
+      padding: 12px 24px 10px;
+      border-top: 1px solid rgba(14, 17, 64, 0.06);
+      background: #fff;
+      display: grid;
+      grid-template-columns: 106px 1fr;
+      gap: 16px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .btn.secondary {
+      background: var(--disabled-bg);
+      color: var(--blue);
+    }
+
+    .btn.primary {
+      background: var(--orange);
+      color: #fff;
+    }
+
+    .btn.disabled {
+      background: #e4e1d8;
+      color: #8a867a;
+    }
+
+    .check {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--orange);
+      position: relative;
+      flex: 0 0 auto;
+    }
+
+    .check::before,
+    .check::after {
+      content: "";
+      position: absolute;
+      height: 2px;
+      border-radius: 2px;
+      background: #fff;
+      transform-origin: left center;
+    }
+
+    .check::before {
+      width: 7px;
+      left: 6px;
+      top: 12px;
+      transform: rotate(42deg);
+    }
+
+    .check::after {
+      width: 12px;
+      left: 11px;
+      top: 15px;
+      transform: rotate(-50deg);
+    }
+
+    /* 方案一 */
+    .a-head {
+      height: 34px;
+      padding: 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .a-strip {
+      height: 130px;
+      display: flex;
+      gap: 12px;
+      padding: 8px 0 0 24px;
+      overflow: hidden;
+    }
+
+    .a-resource {
+      flex: 0 0 238px;
+      height: 112px;
+      background: #fff;
+      border: 1.5px solid var(--blue);
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 14px;
+    }
+
+    .a-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: #f2f5ff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+    }
+
+    .a-badge {
+      margin-top: 12px;
+      width: 58px;
+      height: 24px;
+      border-radius: 99px;
+      background: var(--orange-soft);
+      color: var(--orange);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .a-name {
+      margin: 8px 0 4px;
+      font-size: 22px;
+      line-height: 1.1;
+      font-weight: 900;
+    }
+
+    .a-place {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .a-part {
+      flex: 0 0 152px;
+      height: 112px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 16px;
+    }
+
+    .a-part strong {
+      display: block;
+      margin-top: 14px;
+      font-size: 18px;
+      line-height: 1.15;
+    }
+
+    .a-part span:last-child {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .a-panel {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 258px;
+      height: 454px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+      padding: 20px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .name-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .name-row h3 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.2;
+      font-weight: 900;
+    }
+
+    .place-text {
+      margin: 8px 0 18px;
+      color: #3d3a33;
+      font-size: 15px;
+    }
+
+    .field {
+      margin: 0 0 10px;
+      font-size: 18px;
+      line-height: 1.2;
+      font-weight: 900;
+    }
+
+    .dates {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .date {
+      height: 62px;
+      border-radius: 12px;
+      border: 1px solid #e8dcc5;
+      background: var(--cream);
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+      font-size: 13px;
+      text-align: center;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .date strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .date.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .slot-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .slot {
+      min-height: 62px;
+      border-radius: 12px;
+      border: 1px solid #e1ddd3;
+      background: #fff;
+      padding: 12px 12px 12px 18px;
+      display: grid;
+      grid-template-columns: 54px 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slot.selected {
+      border: 2px solid var(--orange);
+      padding: 11px 11px 11px 17px;
+    }
+
+    .slot.disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .slot strong {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .slot b {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .slot .state {
+      min-width: 58px;
+      height: 26px;
+      border-radius: 99px;
+      display: grid;
+      place-items: center;
+      padding: 0 10px;
+      font-size: 13px;
+      line-height: 1;
+      font-weight: 900;
+      background: var(--orange-soft);
+      color: var(--orange);
+    }
+
+    .slot.disabled .state {
+      background: #e4e1d8;
+      color: var(--muted);
+    }
+
+    .summary {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 78px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid #f1e1c7;
+      background: #fff8ed;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    /* 方案二 */
+    .b-resource {
+      margin: 0 24px;
+      height: 112px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 86px;
+      gap: 12px;
+    }
+
+    .b-resource h2 {
+      margin: 8px 0 8px;
+      font-size: 28px;
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .b-resource p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .b-count {
+      align-self: center;
+      justify-self: end;
+      width: 78px;
+      height: 78px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .b-count strong {
+      display: block;
+      color: var(--orange);
+      font-size: 28px;
+    }
+
+    .b-switch {
+      margin: 12px 24px 0;
+      height: 76px;
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .b-arrow {
+      width: 42px;
+      height: 56px;
+      border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .b-choices {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .b-choice {
+      height: 62px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 9px 12px;
+      display: grid;
+      align-content: center;
+      gap: 5px;
+      font-size: 15px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .b-choice.active {
+      border: 2px solid var(--orange);
+      padding: 8px 11px;
+      color: var(--orange);
+      background: var(--orange-soft);
+    }
+
+    .b-choice small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .b-switch-note {
+      margin: 6px 24px 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .b-main {
+      margin: 10px 24px 0;
+      height: 456px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 18px;
+    }
+
+    .b-main-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .b-main-head h3 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+
+    .b-date-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .b-date {
+      height: 70px;
+      border-radius: 14px;
+      background: var(--cream);
+      border: 1px solid #e8dcc5;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .b-date.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .b-slot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .b-slot {
+      min-height: 112px;
+      border-radius: 14px;
+      border: 1px solid #e1ddd3;
+      background: #fff;
+      padding: 14px;
+      display: grid;
+      align-content: space-between;
+      gap: 8px;
+    }
+
+    .b-slot.selected {
+      border: 2px solid var(--orange);
+      background: #fffdf9;
+      padding: 13px;
+    }
+
+    .b-slot.disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .b-slot strong {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .b-slot span {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .b-status {
+      justify-self: start;
+      min-width: 58px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--orange-soft);
+      color: var(--orange);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .b-slot.disabled .b-status {
+      background: #e4e1d8;
+      color: var(--muted);
+    }
+
+    /* 方案三 */
+    .c-tabs {
+      margin: 0 24px 12px;
+      height: 48px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .c-tab {
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--muted);
+    }
+
+    .c-tab.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .c-resource-stack {
+      margin: 0 24px;
+      height: 156px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .c-card {
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 14px;
+      display: grid;
+      align-content: space-between;
+    }
+
+    .c-card.active {
+      border: 2px solid var(--orange);
+      padding: 13px;
+    }
+
+    .c-card h2 {
+      margin: 10px 0 6px;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .c-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .c-calendar {
+      margin: 16px 24px 0;
+      height: 328px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 18px;
+    }
+
+    .c-calendar h3 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+
+    .c-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .c-day {
+      height: 58px;
+      border-radius: 11px;
+      background: var(--cream);
+      border: 1px solid #e8dcc5;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .c-day.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .c-day.closed {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .c-slots {
+      display: grid;
+      gap: 10px;
+    }
+
+    .c-slot {
+      min-height: 58px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid #e1ddd3;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .c-slot.selected {
+      border: 2px solid var(--orange);
+      padding: 11px 13px;
+    }
+
+    .c-slot.disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .c-slot strong {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .c-slot span {
+      color: inherit;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .c-summary {
+      margin: 14px 24px 0;
+      height: 48px;
+      border-radius: 12px;
+      background: #fff8ed;
+      border: 1px solid #f1e1c7;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    /* 方案四 */
+    .d-current {
+      margin: 0 24px;
+      min-height: 96px;
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .d-icon {
+      width: 74px;
+      height: 74px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      font-weight: 900;
+    }
+
+    .d-current h2 {
+      margin: 8px 0 8px;
+      font-size: 28px;
+      line-height: 1.05;
+    }
+
+    .d-current p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .d-rail {
+      margin: 14px 0 0 24px;
+      height: 74px;
+      display: flex;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .d-mini {
+      flex: 0 0 116px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .d-mini.active {
+      border: 2px solid var(--orange);
+      padding: 9px 11px;
+      color: var(--orange);
+    }
+
+    .d-mini small {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .d-flow {
+      margin: 18px 24px 0;
+      height: 434px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+    }
+
+    .d-step {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .d-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .d-step h3 {
+      margin: 2px 0 10px;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+
+    .d-step p {
+      margin: 0;
+      color: #3d3a33;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .d-date-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .d-date {
+      height: 58px;
+      border-radius: 12px;
+      border: 1px solid #e8dcc5;
+      background: var(--cream);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .d-date.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .d-timeline {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .d-time {
+      min-height: 64px;
+      border-radius: 14px;
+      border: 1px solid #e1ddd3;
+      background: #fff;
+      display: grid;
+      grid-template-columns: 76px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 12px;
+    }
+
+    .d-time.selected {
+      border: 2px solid var(--orange);
+      padding: 11px;
+    }
+
+    .d-time.disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .d-time strong {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .d-time span {
+      font-size: 15px;
+      line-height: 1;
+      font-weight: 800;
+    }
+
+    .d-state {
+      min-width: 58px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--orange-soft);
+      color: var(--orange);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .d-time.disabled .d-state {
+      background: #e4e1d8;
+      color: var(--muted);
+    }
+
+    /* 方案五：多时段场地/设施 */
+    .e-resource {
+      margin: 0 24px;
+      height: 104px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 86px;
+      gap: 12px;
+    }
+
+    .e-resource h2 {
+      margin: 7px 0 7px;
+      font-size: 27px;
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .e-resource p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .e-count {
+      align-self: center;
+      justify-self: end;
+      width: 78px;
+      height: 72px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .e-count strong {
+      display: block;
+      color: var(--orange);
+      font-size: 27px;
+    }
+
+    .e-switch {
+      margin: 10px 24px 0;
+      height: 70px;
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .e-arrow {
+      width: 42px;
+      height: 54px;
+      border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .e-choices {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .e-choice {
+      height: 58px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 8px 12px;
+      display: grid;
+      align-content: center;
+      gap: 5px;
+      font-size: 15px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .e-choice.active {
+      border: 2px solid var(--orange);
+      padding: 7px 11px;
+      color: var(--orange);
+      background: var(--orange-soft);
+    }
+
+    .e-choice small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .e-main {
+      margin: 10px 24px 0;
+      height: 492px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 16px;
+    }
+
+    .e-main-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .e-main-head h3 {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+
+    .e-date-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .e-date {
+      height: 58px;
+      border-radius: 12px;
+      border: 1px solid #e8dcc5;
+      background: var(--cream);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .e-date.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .e-group {
+      margin-top: 10px;
+      border-radius: 14px;
+      background: #fffdf8;
+      border: 1px solid #f1e1c7;
+      padding: 12px;
+    }
+
+    .e-group-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .e-group-title strong {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .e-group-title span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .e-slot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .e-slot {
+      min-height: 58px;
+      border-radius: 12px;
+      border: 1px solid #e1ddd3;
+      background: #fff;
+      padding: 10px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+    }
+
+    .e-slot.selected {
+      border: 2px solid var(--orange);
+      padding: 9px;
+      background: #fffaf3;
+    }
+
+    .e-slot.disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+    }
+
+    .e-slot strong {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .e-slot span {
+      justify-self: start;
+      min-width: 48px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--orange-soft);
+      color: var(--orange);
+      display: grid;
+      place-items: center;
+      padding: 0 8px;
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .e-slot.disabled span {
+      background: #e4e1d8;
+      color: var(--muted);
+    }
+
+    /* 方案六：课程报名 */
+    .f-course-hero {
+      margin: 0 24px;
+      min-height: 146px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 18px;
+      display: grid;
+      align-content: space-between;
+      gap: 14px;
+    }
+
+    .f-course-hero h2 {
+      margin: 8px 0 8px;
+      font-size: 28px;
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .f-course-hero p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.84);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .f-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .f-metric {
+      min-height: 54px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .f-metric strong {
+      display: block;
+      color: var(--orange);
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .f-switch {
+      margin: 10px 24px 0;
+      height: 64px;
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .f-arrow {
+      width: 42px;
+      height: 52px;
+      border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .f-course-choice {
+      height: 56px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .f-course-choice span {
+      min-width: 0;
+      font-size: 14px;
+      line-height: 1.15;
+      font-weight: 900;
+    }
+
+    .f-course-choice small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.1;
+      font-weight: 700;
+    }
+
+    .f-panel {
+      margin: 10px 24px 0;
+      height: 426px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 16px;
+    }
+
+    .f-panel h3 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      line-height: 1.25;
+    }
+
+    .f-info-list {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .f-info {
+      min-height: 48px;
+      border-radius: 12px;
+      background: var(--cream);
+      border: 1px solid #e8dcc5;
+      padding: 9px 12px;
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 10px;
+      align-items: center;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .f-info strong {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .f-schedule {
+      border-radius: 14px;
+      background: #fffdf8;
+      border: 1px solid #f1e1c7;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .f-schedule-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .f-schedule-title strong {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .f-class-days {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .f-day {
+      min-height: 58px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 10px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      font-size: 14px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .f-day span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .f-notice {
+      margin: 0;
+      color: #3d3a33;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .f-summary {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 78px;
+      min-height: 42px;
+      border-radius: 12px;
+      border: 1px solid #f1e1c7;
+      background: #fff8ed;
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+      line-height: 1.3;
+      font-weight: 900;
+    }
+
+    @media (max-width: 840px) {
+      .page {
+        padding: 20px;
+      }
+
+      .intro {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="intro">
+      <div>
+        <h1>统一预约页多布局方案稿</h1>
+        <p>以下方案都遵守同一原则：不分散成多个预约入口，不要求老人输入信息，在一个页面完成资源浏览、日期选择、时段选择和确认预约。配色保持深蓝、橙色、暖米色体系。</p>
+      </div>
+      <div class="legend">
+        <div class="legend-row"><span class="swatch" style="background:#0e1140"></span><span>#0E1140 主色、标题、已选日期</span></div>
+        <div class="legend-row"><span class="swatch" style="background:#ff6d00"></span><span>#FF6D00 主操作、已选时段</span></div>
+        <div class="legend-row"><span class="swatch" style="background:#fcfaef"></span><span>#FCFAEF 页面背景</span></div>
+      </div>
+    </section>
+
+    <section class="board">
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">预约</h1><span class="chip member">正式会员</span></header>
+
+          <div class="a-head">
+            <h2 class="section-title">选择预约资源</h2>
+            <span class="hint">左右滑动查看</span>
+          </div>
+          <div class="a-strip">
+            <div class="a-resource">
+              <div><div class="a-icon">室</div><div class="a-badge">今天可约</div></div>
+              <div><span class="chip blue">场地</span><p class="a-name">棋牌室</p><p class="a-place">中心2楼棋牌室</p></div>
+            </div>
+            <div class="a-part"><span class="chip orange">设施</span><strong>乒乓球案</strong><span>剩余2个时段</span></div>
+            <div class="a-part"><span class="chip blue">课程</span><strong>国标舞蹈课</strong><span>周三可约</span></div>
+          </div>
+
+          <section class="a-panel">
+            <p class="eyebrow">当前选择</p>
+            <div class="name-row"><h3>棋牌室</h3><span class="chip blue">场地</span></div>
+            <p class="place-text">位置：中心2楼棋牌室</p>
+            <p class="field">选择日期</p>
+            <div class="dates">
+              <div class="date active"><span><strong>今天</strong>5/14</span></div>
+              <div class="date"><span><strong>明天</strong>5/15</span></div>
+              <div class="date"><span><strong>周六</strong>5/16</span></div>
+              <div class="date"><span><strong>周日</strong>5/17</span></div>
+              <div class="date"><span><strong>周一</strong>5/18</span></div>
+            </div>
+            <p class="field">选择时段</p>
+            <div class="slot-list">
+              <div class="slot selected"><strong>上午</strong><b>09:00-11:30</b><span class="state">可预约</span><i class="check"></i></div>
+              <div class="slot disabled"><strong>下午</strong><b>14:00-17:00</b><span class="state">已满</span></div>
+              <div class="slot disabled"><strong>晚上</strong><b>18:30-20:30</b><span class="state">不开放</span></div>
+            </div>
+          </section>
+          <div class="summary">已选择：5月14日 上午 09:00-11:30</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认预约</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 1：资源横滑 + 中部表单面板</h2>
+          <p>信息最完整、最接近现有稿。优点是结构清楚，适合直接进入开发；缺点是中部面板信息较多，视觉重心偏传统。</p>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">预约</h1><span class="chip member">正式会员</span></header>
+
+          <section class="b-resource">
+            <div>
+              <span class="chip orange">场地</span>
+              <h2>棋牌室</h2>
+              <p>中心2楼棋牌室<br>今天还有可预约时段</p>
+            </div>
+            <div class="b-count"><span><strong>1</strong>个可约</span></div>
+          </section>
+
+          <div class="b-switch" aria-label="切换预约资源">
+            <button class="b-arrow" aria-label="上一个资源">‹</button>
+            <div class="b-choices">
+              <div class="b-choice active">棋牌室<small>当前选择</small></div>
+              <div class="b-choice">乒乓球案<small>点此切换</small></div>
+            </div>
+            <button class="b-arrow" aria-label="下一个资源">›</button>
+          </div>
+          <div class="b-switch-note">可点左右箭头切换资源，也可点旁边资源卡</div>
+
+          <section class="b-main">
+            <div class="b-main-head">
+              <h3>先选日期</h3>
+              <span class="hint">点一下即可切换</span>
+            </div>
+            <div class="b-date-grid">
+              <div class="b-date active">今天<br>5/14</div>
+              <div class="b-date">明天<br>5/15</div>
+              <div class="b-date">周六<br>5/16</div>
+              <div class="b-date">周日<br>5/17</div>
+              <div class="b-date">周一<br>5/18</div>
+              <div class="b-date">周二<br>5/19</div>
+            </div>
+
+            <div class="b-main-head">
+              <h3>再选时段</h3>
+              <span class="hint">灰色不可选</span>
+            </div>
+            <div class="b-slot-grid">
+              <div class="b-slot selected"><strong>上午</strong><span>09:00-11:30</span><i class="b-status">可预约</i></div>
+              <div class="b-slot disabled"><strong>下午</strong><span>14:00-17:00</span><i class="b-status">已满</i></div>
+              <div class="b-slot disabled"><strong>晚上</strong><span>18:30-20:30</span><i class="b-status">不开放</i></div>
+              <div class="b-slot disabled"><strong>全天</strong><span>已被预约</span><i class="b-status">已预约</i></div>
+            </div>
+          </section>
+          <div class="summary">已选择：棋牌室 / 今天 / 上午</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认预约</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 2：大资源头图 + 日期/时段网格</h2>
+          <p>把当前资源做成最强视觉焦点，老人一眼知道正在预约什么。日期和时段用网格，大触控面积更友好，适合资源数量不太多的场景。</p>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">预约</h1><span class="chip member">正式会员</span></header>
+
+          <nav class="c-tabs" aria-label="资源类别">
+            <div class="c-tab active">场地</div>
+            <div class="c-tab">设施</div>
+            <div class="c-tab">课程</div>
+            <div class="c-tab">活动</div>
+          </nav>
+
+          <section class="c-resource-stack">
+            <div class="c-card active">
+              <div><span class="chip blue">今天可约</span><h2>棋牌室</h2><p>中心2楼棋牌室</p></div>
+            </div>
+            <div class="c-card">
+              <div><span class="chip orange">剩余2个</span><h2>乒乓球案</h2><p>中心2楼多功能活动室</p></div>
+            </div>
+          </section>
+
+          <section class="c-calendar">
+            <h3>选择日期和时段</h3>
+            <div class="c-days">
+              <div class="c-day active">今天<br>5/14</div>
+              <div class="c-day">明天<br>5/15</div>
+              <div class="c-day">周六<br>5/16</div>
+              <div class="c-day closed">周日<br>休息</div>
+              <div class="c-day">周一<br>5/18</div>
+              <div class="c-day">周二<br>5/19</div>
+              <div class="c-day">周三<br>5/20</div>
+            </div>
+            <div class="c-slots">
+              <div class="c-slot selected"><div><strong>上午</strong><br><span>09:00-11:30</span></div><span class="chip orange">可预约</span><i class="check"></i></div>
+              <div class="c-slot disabled"><div><strong>下午</strong><br><span>14:00-17:00</span></div><span class="chip">已满</span></div>
+              <div class="c-slot disabled"><div><strong>晚上</strong><br><span>18:30-20:30</span></div><span class="chip">不开放</span></div>
+            </div>
+          </section>
+          <div class="c-summary">已选择：5月14日 上午 09:00-11:30</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认预约</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 3：类别轻筛选 + 周历优先</h2>
+          <p>保留类别但不进入二级页面，只作为轻筛选。适合资源比较多时使用。优点是检索效率高；缺点是类别标签可能增加一点认知负担。</p>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">预约</h1><span class="chip member">正式会员</span></header>
+
+          <section class="d-current">
+            <div class="d-icon">室</div>
+            <div>
+              <span class="chip blue">当前资源</span>
+              <h2>棋牌室</h2>
+              <p>中心2楼棋牌室<br>适合棋牌、交流活动</p>
+            </div>
+          </section>
+
+          <div class="d-rail">
+            <div class="d-mini active">棋牌室<small>今天可约</small></div>
+            <div class="d-mini">乒乓球案<small>剩余2个</small></div>
+            <div class="d-mini">舞蹈课<small>周三可约</small></div>
+            <div class="d-mini">助眠体验<small>可预约</small></div>
+          </div>
+
+          <section class="d-flow">
+            <div class="d-step">
+              <span class="d-num">1</span>
+              <div>
+                <h3>选择日期</h3>
+                <div class="d-date-row">
+                  <div class="d-date active">今天<br>5/14</div>
+                  <div class="d-date">明天<br>5/15</div>
+                  <div class="d-date">周六<br>5/16</div>
+                  <div class="d-date">周日<br>5/17</div>
+                </div>
+              </div>
+            </div>
+            <div class="d-step">
+              <span class="d-num">2</span>
+              <div>
+                <h3>选择时段</h3>
+                <p>只点击亮色可预约时段，灰色时段不可选择。</p>
+              </div>
+            </div>
+            <div class="d-timeline">
+              <div class="d-time selected"><strong>上午</strong><span>09:00-11:30</span><i class="d-state">可预约</i><i class="check"></i></div>
+              <div class="d-time disabled"><strong>下午</strong><span>14:00-17:00</span><i class="d-state">已满</i></div>
+              <div class="d-time disabled"><strong>晚上</strong><span>18:30-20:30</span><i class="d-state">不开放</i></div>
+            </div>
+          </section>
+          <div class="summary">下一步：点击确认预约</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认预约</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 4：步骤引导式布局</h2>
+          <p>把操作拆成视觉上的“1 选日期、2 选时段”，但仍在一个页面完成。优点是适老化引导最强；缺点是页面显得更像流程，信息密度略低。</p>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">预约</h1><span class="chip member">正式会员</span></header>
+
+          <section class="e-resource">
+            <div>
+              <span class="chip orange">设施</span>
+              <h2>乒乓球案</h2>
+              <p>中心2楼多功能活动室<br>按小时预约，选择一个时段即可</p>
+            </div>
+            <div class="e-count"><span><strong>4</strong>个可约</span></div>
+          </section>
+
+          <div class="e-switch" aria-label="切换预约资源">
+            <button class="e-arrow" aria-label="上一个资源">‹</button>
+            <div class="e-choices">
+              <div class="e-choice active">乒乓球案<small>当前选择</small></div>
+              <div class="e-choice">棋牌室<small>点此切换</small></div>
+            </div>
+            <button class="e-arrow" aria-label="下一个资源">›</button>
+          </div>
+
+          <section class="e-main">
+            <div class="e-main-head">
+              <h3>选择日期</h3>
+              <span class="hint">今天开放 8:30-17:30</span>
+            </div>
+            <div class="e-date-row">
+              <div class="e-date active">今天<br>5/14</div>
+              <div class="e-date">明天<br>5/15</div>
+              <div class="e-date">周六<br>5/16</div>
+              <div class="e-date">周日<br>5/17</div>
+              <div class="e-date">周一<br>5/18</div>
+            </div>
+
+            <div class="e-main-head">
+              <h3>选择时段</h3>
+              <span class="hint">按半天分组，点亮色时段</span>
+            </div>
+
+            <div class="e-group">
+              <div class="e-group-title">
+                <strong>上午</strong>
+                <span>8:30-11:30，显示为两个可选段</span>
+              </div>
+              <div class="e-slot-grid">
+                <div class="e-slot selected"><strong>08:30-09:30</strong><span>可预约</span></div>
+                <div class="e-slot"><strong>10:00-11:00</strong><span>可预约</span></div>
+              </div>
+            </div>
+
+            <div class="e-group">
+              <div class="e-group-title">
+                <strong>下午</strong>
+                <span>14:30-17:30，三个时段</span>
+              </div>
+              <div class="e-slot-grid">
+                <div class="e-slot"><strong>14:30-15:30</strong><span>可预约</span></div>
+                <div class="e-slot disabled"><strong>15:30-16:30</strong><span>已满</span></div>
+                <div class="e-slot"><strong>16:30-17:30</strong><span>可预约</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="summary">已选择：乒乓球案 / 今天 / 08:30-09:30</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认预约</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 5：多时段场地/设施预约</h2>
+          <p>在方案 2 的基础上，把时段从“上午/下午”扩展为半天分组下的多个小时段。这样能容纳 5 个以上时段，同时避免老人面对一长串时间。适合乒乓球案、棋牌室、保健室等按小时或分段占用的资源。</p>
+        </div>
+      </article>
+
+      <article class="case">
+        <div class="phone">
+          <div class="status"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <header class="nav"><button class="back" aria-label="返回"></button><h1 class="title">课程报名</h1><span class="chip member">正式会员</span></header>
+
+          <section class="f-course-hero">
+            <div>
+              <span class="chip orange">课程</span>
+              <h2>国标舞蹈课</h2>
+              <p>中心2楼舞蹈活动室1<br>李老师授课，报名后按课表上课</p>
+            </div>
+            <div class="f-metrics">
+              <div class="f-metric"><span><strong>16</strong>次课</span></div>
+              <div class="f-metric"><span><strong>32</strong>小时</span></div>
+              <div class="f-metric"><span><strong>8</strong>个名额</span></div>
+            </div>
+          </section>
+
+          <div class="f-switch" aria-label="切换课程">
+            <button class="f-arrow" aria-label="上一门课程">‹</button>
+            <div class="f-course-choice">
+              <span>国标舞蹈课<small>当前课程</small></span>
+              <span>合唱基础课<small>点此切换</small></span>
+            </div>
+            <button class="f-arrow" aria-label="下一门课程">›</button>
+          </div>
+
+          <section class="f-panel">
+            <h3>课程安排</h3>
+            <div class="f-info-list">
+              <div class="f-info"><strong>开课周期</strong><span>2026/5/20 - 2026/7/16</span></div>
+              <div class="f-info"><strong>上课地点</strong><span>中心2楼舞蹈活动室1</span></div>
+              <div class="f-info"><strong>报名要求</strong><span>正式会员，可自带软底舞鞋</span></div>
+            </div>
+
+            <div class="f-schedule">
+              <div class="f-schedule-title">
+                <strong>每周课表</strong>
+                <span class="hint">预约一次即可</span>
+              </div>
+              <div class="f-class-days">
+                <div class="f-day">周三 下午<span>15:30-16:30</span></div>
+                <div class="f-day">周四 下午<span>15:30-16:30</span></div>
+              </div>
+            </div>
+
+            <p class="f-notice">课程不是每次上课都预约。用户报名成功后，本期课程名额锁定，之后按每周课表到活动中心上课即可。</p>
+          </section>
+
+          <div class="f-summary">报名后参加本期全部 16 次课，无需重复预约每节课</div>
+          <footer class="bottom"><button class="btn secondary">返回</button><button class="btn primary">确认报名</button></footer>
+        </div>
+        <div class="case-note">
+          <h2>方案 6：课程类长期报名页</h2>
+          <p>课程不按单次时段预约，而是按“课程期”报名。页面重点展示课期、总课次、每周课表、地点、老师和剩余名额。用户确认后获得本期课程资格，不需要每周重复预约。</p>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

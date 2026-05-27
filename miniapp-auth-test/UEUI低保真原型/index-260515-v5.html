@@ -1,0 +1,2019 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>微信小程序端低保真可点击原型</title>
+  <style>
+    :root {
+      --blue: #0e1140;
+      --orange: #ff6d00;
+      --cream: #fcfaef;
+      --paper: #ffffff;
+      --line: #ded8c9;
+      --soft: #f4f1e8;
+      --muted: #6f6b5f;
+      --disabled: #e8e5dc;
+      --danger: #ba1a1a;
+      --ok: #166534;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--blue);
+      background: #eee9dd;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .workspace {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 320px 1fr 360px;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .side,
+    .notes {
+      min-height: calc(100vh - 48px);
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      border: 1px solid rgba(14, 17, 64, 0.1);
+      border-radius: 18px;
+      background: #fff;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(14, 17, 64, 0.08);
+    }
+
+    .side h1,
+    .notes h2 {
+      margin: 0 0 10px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+
+    .side p,
+    .notes p,
+    .notes li {
+      color: #3d3a33;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .status-switch {
+      margin: 16px 0 18px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+    }
+
+    .status-switch strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seg button {
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .seg button.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .nav-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .nav-list button {
+      min-height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      text-align: left;
+      padding: 0 12px;
+      font-weight: 800;
+    }
+
+    .nav-list button.active {
+      border-color: var(--orange);
+      background: #fff4e8;
+      color: var(--orange);
+    }
+
+    .stage {
+      display: grid;
+      place-items: start center;
+      min-width: 430px;
+    }
+
+    .phone {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      border-radius: 30px;
+      background: var(--cream);
+      border: 1px solid rgba(14, 17, 64, 0.14);
+      box-shadow: 0 26px 70px rgba(14, 17, 64, 0.18);
+      position: relative;
+    }
+
+    .view {
+      display: none;
+      height: 100%;
+      position: relative;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .statusbar {
+      height: 34px;
+      padding: 12px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .sys {
+      display: flex;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .sys i {
+      display: block;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--blue);
+    }
+
+    .sys i:first-child {
+      width: 18px;
+    }
+
+    .sys i:last-child {
+      width: 24px;
+    }
+
+    .topbar {
+      height: 58px;
+      padding: 8px 22px 0;
+      display: grid;
+      grid-template-columns: 48px 1fr 82px;
+      align-items: center;
+    }
+
+    .back {
+      width: 42px;
+      height: 42px;
+      border: 0;
+      background: transparent;
+      color: var(--blue);
+      font-size: 28px;
+      line-height: 42px;
+      font-weight: 900;
+    }
+
+    .page-title {
+      margin: 0;
+      text-align: center;
+      font-size: 21px;
+      line-height: 1.2;
+      font-weight: 900;
+    }
+
+    .top-chip {
+      justify-self: end;
+      min-width: 70px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .wechat-menu {
+      justify-self: end;
+      width: 82px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(14, 17, 64, 0.16);
+      background: rgba(255, 255, 255, 0.72);
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .wechat-dots,
+    .wechat-circle {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+    }
+
+    .wechat-dots::before {
+      content: "...";
+      display: block;
+      transform: translateY(-4px);
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: 1px;
+      font-weight: 900;
+    }
+
+    .wechat-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(14, 17, 64, 0.18);
+    }
+
+    .wechat-circle::before {
+      content: "";
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--blue);
+    }
+
+    .content {
+      position: absolute;
+      inset: 92px 0 68px;
+      overflow: hidden;
+      padding: 0 24px 16px;
+    }
+
+    .content.scroll {
+      overflow-y: auto;
+      padding-bottom: 24px;
+    }
+
+    .bottom-nav,
+    .bottom-actions {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 68px;
+      background: #fff;
+      border-top: 1px solid rgba(14, 17, 64, 0.08);
+    }
+
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: center;
+    }
+
+    .bottom-nav.home-nav {
+      grid-template-columns: 1fr 1.35fr 1fr;
+    }
+
+    .tab {
+      height: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .tab b {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      background: var(--soft);
+      color: var(--blue);
+    }
+
+    .tab.active b {
+      background: var(--orange);
+      color: #fff;
+    }
+
+    .tab.active {
+      color: var(--orange);
+    }
+
+    .tab.primary-tab {
+      transform: translateY(-8px);
+      font-size: 13px;
+      color: var(--orange);
+    }
+
+    .tab.primary-tab b {
+      width: 52px;
+      height: 44px;
+      border-radius: 16px;
+      background: var(--orange);
+      color: #fff;
+      font-size: 28px;
+      box-shadow: 0 10px 24px rgba(255, 109, 0, 0.28);
+    }
+
+    .bottom-actions {
+      padding: 12px 24px;
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 14px;
+    }
+
+    .bottom-actions.detail-actions {
+      grid-template-columns: 86px 1.35fr 86px;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 42px;
+      border-radius: 11px;
+      border: 0;
+      font-weight: 900;
+      color: var(--blue);
+      background: var(--disabled);
+    }
+
+    .btn.primary {
+      color: #fff;
+      background: var(--orange);
+    }
+
+    .btn.home-emphasis {
+      color: #fff;
+      background: var(--orange);
+      min-height: 48px;
+      font-size: 16px;
+      box-shadow: 0 10px 24px rgba(255, 109, 0, 0.22);
+    }
+
+    .btn.blue {
+      color: #fff;
+      background: var(--blue);
+    }
+
+    .btn.danger {
+      color: #fff;
+      background: var(--danger);
+    }
+
+    .card {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .hero-card {
+      min-height: 130px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+
+    .hero-card h2 {
+      margin: 0 0 8px;
+      font-size: 27px;
+      line-height: 1.1;
+    }
+
+    .hero-card p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 0 10px;
+    }
+
+    .section-head h3 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .link {
+      border: 0;
+      background: transparent;
+      color: var(--orange);
+      font-weight: 900;
+      padding: 0;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-flex;
+      min-width: 48px;
+      height: 24px;
+      border-radius: 999px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 9px;
+      background: #fff4e8;
+      color: var(--orange);
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .tag.blue {
+      background: #e8ecff;
+      color: var(--blue);
+    }
+
+    .tag.gray {
+      background: var(--disabled);
+      color: var(--muted);
+    }
+
+    .big-qr {
+      width: 134px;
+      height: 134px;
+      border: 8px solid #fff;
+      background:
+        linear-gradient(90deg, var(--blue) 12px, transparent 12px) 0 0 / 34px 34px,
+        linear-gradient(var(--blue) 12px, transparent 12px) 0 0 / 34px 34px,
+        #fff;
+      margin: 12px auto 8px;
+      border-radius: 10px;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+
+    .member-card {
+      min-height: 178px;
+      border-radius: 18px;
+      background: var(--blue);
+      color: #fff;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: 1fr 132px;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .member-card .member-qr {
+      min-height: 132px;
+      border: 8px solid #fff;
+      background:
+        linear-gradient(90deg, var(--blue) 12px, transparent 12px) 0 0 / 34px 34px,
+        linear-gradient(var(--blue) 12px, transparent 12px) 0 0 / 34px 34px,
+        #fff;
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+
+    .member-info {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      align-content: start;
+      gap: 8px;
+    }
+
+    .member-person {
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.16);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 18px;
+    }
+
+    .member-info h2 {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.1;
+    }
+
+    .member-info p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .diamond-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      color: var(--orange);
+      font-size: 17px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .member-meta {
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.2;
+    }
+
+    .activity-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .activity-item {
+      min-height: 58px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .activity-item strong {
+      display: block;
+      color: var(--blue);
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .quick {
+      min-height: 76px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      gap: 5px;
+      font-weight: 900;
+    }
+
+    .quick b {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .booking-card {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .booking-card h3,
+    .booking-card h4 {
+      margin: 8px 0 6px;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .booking-card p {
+      margin: 4px 0;
+      color: #3d3a33;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .resource-main {
+      min-height: 132px;
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .resource-carousel {
+      display: flex;
+      gap: 14px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .resource-carousel .resource-main {
+      flex: 0 0 252px;
+      margin-bottom: 0;
+    }
+
+    .resource-peek {
+      flex: 0 0 86px;
+      min-height: 132px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      padding: 16px 10px;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 10px;
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .resource-peek small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      writing-mode: vertical-rl;
+      letter-spacing: 0;
+    }
+
+    .resource-peek-card {
+      flex: 0 0 142px;
+      min-height: 132px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff4e8;
+      color: var(--blue);
+      padding: 14px;
+      text-align: left;
+      display: grid;
+      align-content: center;
+      gap: 8px;
+      box-shadow: inset 0 0 0 2px rgba(255, 109, 0, 0.28);
+    }
+
+    .resource-peek-card h3 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.1;
+    }
+
+    .resource-peek-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .resource-main h2 {
+      margin: 7px 0;
+      font-size: 26px;
+      line-height: 1.05;
+    }
+
+    .resource-count {
+      align-self: center;
+      width: 74px;
+      height: 70px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .resource-count strong {
+      display: block;
+      color: var(--orange);
+      font-size: 26px;
+      line-height: 1;
+    }
+
+    .switch-row {
+      height: 66px;
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .arrow {
+      height: 52px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      font-size: 25px;
+      font-weight: 900;
+    }
+
+    .switch-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mini-choice {
+      height: 56px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
+      padding: 8px 10px;
+      display: grid;
+      align-content: center;
+      gap: 4px;
+      color: var(--blue);
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .mini-choice.active {
+      border: 2px solid var(--orange);
+      color: var(--orange);
+      background: #fff4e8;
+      padding: 7px 9px;
+    }
+
+    .mini-choice small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .date-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .date-btn {
+      min-height: 56px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--cream);
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .date-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .course-shortcut {
+      width: 100%;
+      min-height: 58px;
+      border: 1px solid #f1d3ae;
+      border-radius: 14px;
+      background: #fff7ec;
+      color: var(--blue);
+      padding: 10px 14px;
+      margin: 0 0 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      font-weight: 900;
+    }
+
+    .course-shortcut small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .course-shortcut .arrow {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--orange);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .slot-group {
+      border-radius: 14px;
+      border: 1px solid #f1e1c7;
+      background: #fffdf8;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .slot-btn {
+      min-height: 56px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      display: grid;
+      align-content: center;
+      gap: 5px;
+      padding: 8px;
+      text-align: left;
+      font-weight: 900;
+    }
+
+    .slot-btn span {
+      justify-self: start;
+      min-width: 46px;
+      height: 22px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      padding: 0 8px;
+      background: #fff4e8;
+      color: var(--orange);
+      font-size: 12px;
+    }
+
+    .slot-btn.active {
+      border: 2px solid var(--orange);
+      background: #fffaf3;
+      padding: 7px;
+    }
+
+    .slot-btn.disabled {
+      background: var(--disabled);
+      color: var(--muted);
+    }
+
+    .slot-btn.disabled span {
+      background: #dcd8cf;
+      color: var(--muted);
+    }
+
+    .course-hero {
+      border-radius: 16px;
+      background: var(--blue);
+      color: #fff;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+
+    .course-hero h2 {
+      margin: 8px 0;
+      font-size: 27px;
+      line-height: 1.05;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .metric {
+      min-height: 50px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+
+    .metric strong {
+      display: block;
+      color: var(--orange);
+      font-size: 20px;
+    }
+
+    .course-summary {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .course-summary p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .course-detail-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .course-note {
+      border-radius: 12px;
+      background: #fff7ec;
+      border: 1px solid #f2d5ad;
+      padding: 10px 12px;
+      color: var(--blue);
+      font-size: 13px;
+      line-height: 1.45;
+      margin: 8px 0 0;
+    }
+
+    .info-row {
+      min-height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--cream);
+      padding: 9px 12px;
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .info-row strong {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .success-mark {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: var(--ok);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      margin: 34px auto 18px;
+      font-size: 42px;
+      font-weight: 900;
+    }
+
+    .center {
+      text-align: center;
+    }
+
+    .list-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .list-tabs button {
+      min-height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--blue);
+      font-weight: 900;
+    }
+
+    .list-tabs button.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .form {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      color: #3d3a33;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .field input,
+    .field select {
+      height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      padding: 0 12px;
+      color: var(--blue);
+    }
+
+    .scan-box {
+      height: 300px;
+      border: 2px dashed var(--line);
+      border-radius: 20px;
+      background: #fff;
+      margin: 26px 0 18px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 900;
+    }
+
+    .scan-frame {
+      width: 190px;
+      height: 190px;
+      border: 8px solid var(--blue);
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+    }
+
+    .modal {
+      position: absolute;
+      inset: 0;
+      display: none;
+      background: rgba(14, 17, 64, 0.38);
+      z-index: 20;
+      padding: 0 24px;
+      place-items: center;
+    }
+
+    .modal.active {
+      display: grid;
+    }
+
+    .dialog {
+      width: 100%;
+      border-radius: 18px;
+      background: #fff;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(14, 17, 64, 0.22);
+    }
+
+    .dialog h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+
+    .dialog-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .route-badge {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #fff4e8;
+      color: #7c2d12;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .side,
+      .notes {
+        min-height: auto;
+        max-height: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="workspace">
+    <aside class="side">
+      <h1>微信小程序端低保真原型 v5</h1>
+      <p>用于检查 UE 页面完整性、跳转路径和业务状态。v5 聚焦课程信息、7天日期口径和课程入口一致性。</p>
+
+      <div class="status-switch">
+        <strong>模拟用户身份</strong>
+        <div class="seg">
+          <button class="active" data-role="formal">正式会员</button>
+          <button data-role="visitor">游客/未认证</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0;font-size:12px;">访客已有微信绑定的临时身份，可浏览资源；当天有余量资源可发起预约，提交前需注册正式会员。</p>
+      </div>
+
+      <div class="nav-list" id="pageNav">
+        <button data-go="first-entry">00-01 首次进入</button>
+        <button data-go="home">01-01 首页 / 会员码</button>
+        <button data-go="center-info">01-02 中心介绍</button>
+        <button data-go="visitor-home">01-03 访客首页</button>
+        <button data-go="reserve">02-01 预约：场地/设施/活动</button>
+        <button data-go="success">02-02 预约成功</button>
+        <button data-go="booking-detail">02-03 预约详情</button>
+        <button data-go="reserve-room">02-04 预约：棋牌室滑动结果</button>
+        <button data-go="visitor-reserve">02-05 访客预约：当天资源</button>
+        <button data-go="course">03-01 预约：课程类资源</button>
+        <button data-go="course-success">03-02 课程报名成功</button>
+        <button data-go="my">04-01 我的</button>
+        <button data-go="bookings">04-02 我的预约</button>
+        <button data-go="profile">04-03 我的档案</button>
+        <button data-go="messages">04-04 通知消息</button>
+        <button data-go="register-entry">05-01 注册入口</button>
+        <button data-go="register-form">05-02 注册信息填写</button>
+        <button data-go="visitor-register-prompt">05-03 访客预约注册提示</button>
+        <button data-go="scan">06-01 扫一扫</button>
+        <button data-go="scan-result">06-02 扫码结果</button>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="phone" id="phone">
+        <section class="view" data-page="first-entry">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="center-info">≡</button><h1 class="page-title">榆你同行</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="hero-card">
+              <h2>欢迎来到榆林老干部活动中心</h2>
+              <p>在这里可以查看中心资源、了解活动安排，也可以注册成为正式会员后预约资源。</p>
+            </div>
+            <div class="section-head"><h3>先了解中心</h3><button class="link" data-go="center-info">详情</button></div>
+            <div class="card" data-go="center-info"><strong>中心概述</strong><p class="muted">查看开放时间、楼层资源、联系方式和服务说明。</p></div>
+            <div class="card" data-go="reserve"><strong>浏览资源</strong><p class="muted">可查看场地、设施、课程和活动。访客可以浏览，部分当天仍有余额的资源可发起预约。</p></div>
+            <div class="section-head"><h3>会员注册</h3><span class="muted">正式会员可完整预约</span></div>
+            <div class="card">
+              <strong>成为正式会员</strong>
+              <p class="muted">注册后可预约活动中心资源，查看预约码，接收活动提醒。系统已为当前微信用户建立临时身份，注册后可继续沿用。</p>
+            </div>
+            <button class="btn primary" data-go="register-entry" style="width:100%;margin-bottom:10px;">注册成为会员</button>
+            <button class="btn" data-action="enter-visitor" style="width:100%;">先随便看看</button>
+          </div>
+        </section>
+
+        <section class="view active" data-page="home">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="center-info">≡</button><h1 class="page-title">榆你同行</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="member-card">
+              <div class="member-info">
+                <div class="member-person">
+                  <div class="avatar">张</div>
+                  <div>
+                    <h2>张三</h2>
+                    <p>有效会员</p>
+                  </div>
+                </div>
+                <div class="diamond-row" aria-label="会员级别">◆ ◆ ◆</div>
+                <div class="member-meta">
+                  <span>会员ID：4882-9910</span>
+                  <span>注册日期：2026-01-08</span>
+                  <span>有效期至：2026-12-31</span>
+                </div>
+                <p>入场时出示会员卡二维码</p>
+              </div>
+              <div class="member-qr" aria-label="会员二维码占位"></div>
+            </div>
+            <div class="card row">
+              <div>
+                <strong>温馨提示</strong>
+                <p class="muted">您的乒乓球案预约将在 2 小时后开始。</p>
+              </div>
+              <button class="link" data-go="messages">查看</button>
+            </div>
+            <div class="section-head">
+              <h3>最近预约</h3>
+              <button class="link" data-go="bookings">全部</button>
+            </div>
+            <div class="booking-card" data-go="booking-detail">
+              <div class="row"><span class="tag blue">设施</span><span class="tag">待使用</span></div>
+              <h3>乒乓球案</h3>
+              <p>今天 14:30-15:30 · 中心2楼多功能活动室</p>
+            </div>
+            <div class="booking-card" data-go="course-success">
+              <div class="row"><span class="tag blue">课程</span><span class="tag">已报名</span></div>
+              <h3>国标舞蹈课</h3>
+              <p>每周三、周四 15:30-16:30 · 共 16 次</p>
+            </div>
+          </div>
+          <footer class="bottom-nav home-nav">
+            <button class="tab" data-go="scan"><b>⌗</b>扫一扫</button>
+            <button class="tab active primary-tab" data-go="reserve"><b>＋</b>预约</button>
+            <button class="tab" data-go="my"><b>人</b>我的</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="visitor-home">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="first-entry">‹</button><h1 class="page-title">榆你同行</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="member-card">
+              <div class="member-info">
+                <div class="member-person">
+                  <div class="avatar">微</div>
+                  <div>
+                    <h2>微信用户</h2>
+                    <p>访客身份</p>
+                  </div>
+                </div>
+                <div class="member-meta">
+                  <span>临时ID：V-260515-0836</span>
+                  <span>绑定微信：当前微信号</span>
+                  <span>有效期：今日有效</span>
+                </div>
+                <p>注册正式会员后可沿用此身份编号</p>
+              </div>
+              <div class="member-qr" aria-label="访客临时二维码占位"></div>
+            </div>
+            <div class="card row">
+              <div>
+                <strong>访客可浏览资源</strong>
+                <p class="muted">当天仍有余额的资源可发起预约，其他资源仅可查看。</p>
+              </div>
+              <button class="link" data-go="register-entry">注册</button>
+            </div>
+            <div class="section-head">
+              <h3>今日可看资源</h3>
+              <button class="link" data-go="reserve">全部</button>
+            </div>
+            <div class="booking-card" data-go="visitor-reserve">
+              <div class="row"><span class="tag blue">设施</span><span class="tag">今日有余量</span></div>
+              <h3>乒乓球案</h3>
+              <p>今天仍有可预约时段。访客可点击预约，完成会员注册后继续预约。</p>
+            </div>
+            <div class="booking-card" data-go="course">
+              <div class="row"><span class="tag blue">课程</span><span class="tag gray">仅可查看</span></div>
+              <h3>国标舞蹈课</h3>
+              <p>课程需正式会员报名，访客可以先查看课表。</p>
+            </div>
+          </div>
+          <footer class="bottom-nav home-nav">
+            <button class="tab" data-go="scan"><b>⌗</b>扫一扫</button>
+            <button class="tab active primary-tab" data-go="visitor-reserve"><b>＋</b>预约</button>
+            <button class="tab" data-go="register-entry"><b>人</b>注册</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="reserve">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="home">‹</button><h1 class="page-title">预约</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="resource-carousel" aria-label="预约资源横向滑动区">
+              <section class="resource-main">
+                <div>
+                  <span class="tag">设施</span>
+                  <h2>乒乓球案</h2>
+                  <p>中心2楼多功能活动室<br>按小时预约，选择一个时段即可</p>
+                </div>
+                <div class="resource-count"><span><strong>4/8</strong>余/总</span></div>
+              </section>
+              <button class="resource-peek-card" data-go="reserve-room" aria-label="下一项资源：棋牌室">
+                <span class="tag blue">场地</span>
+                <h3>棋牌室</h3>
+                <p>中心2楼棋牌室<br>点此查看</p>
+              </button>
+            </div>
+            <p class="muted center" style="font-size:12px;margin:0 0 10px;">可左右滑动查看更多资源</p>
+            <button class="course-shortcut" data-go="course">
+              <span>课程报名直达<small>课程报名一次后，按课表上课，不需要每节课重复预约。</small></span>
+              <span class="arrow">›</span>
+            </button>
+
+            <div class="card">
+              <div class="section-head" style="margin-top:0;"><h3>选择日期</h3><button class="link" data-action="open-calendar">更多日期</button></div>
+              <div class="date-row">
+                <button class="date-btn active">今天<br>5/14</button>
+                <button class="date-btn">明天<br>5/15</button>
+                <button class="date-btn">周六<br>5/16</button>
+                <button class="date-btn">周日<br>5/17</button>
+                <button class="date-btn">周一<br>5/18</button>
+                <button class="date-btn">周二<br>5/19</button>
+                <button class="date-btn">周三<br>5/20</button>
+              </div>
+              <div class="section-head"><h3>选择时段</h3><span class="muted">灰色不可选</span></div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>上午</strong><span class="muted">8:30-11:30</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn active" data-slot="08:30-09:30"><strong>08:30-09:30</strong><span>可预约</span></button>
+                  <button class="slot-btn" data-slot="09:30-10:30"><strong>09:30-10:30</strong><span>可预约</span></button>
+                  <button class="slot-btn" data-slot="10:30-11:30"><strong>10:30-11:30</strong><span>可预约</span></button>
+                </div>
+              </div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>下午</strong><span class="muted">14:30-17:30</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn" data-slot="14:30-15:30"><strong>14:30-15:30</strong><span>可预约</span></button>
+                  <button class="slot-btn disabled"><strong>15:30-16:30</strong><span>已满</span></button>
+                  <button class="slot-btn" data-slot="16:30-17:30"><strong>16:30-17:30</strong><span>可预约</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="route-badge" id="slotSummary">已选择：乒乓球案 / 今天 / 08:30-09:30</div>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="home">返回</button>
+            <button class="btn primary" data-action="confirm-reserve">确认预约</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="reserve-room">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="reserve">‹</button><h1 class="page-title">预约</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="resource-carousel" aria-label="预约资源横向滑动区">
+              <section class="resource-main">
+                <div>
+                  <span class="tag blue">场地</span>
+                  <h2>棋牌室</h2>
+                  <p>中心2楼棋牌室<br>按时段预约，适合棋牌活动</p>
+                </div>
+                <div class="resource-count"><span><strong>3/6</strong>余/总</span></div>
+              </section>
+              <button class="resource-peek-card" data-go="reserve" aria-label="下一项资源：乒乓球案">
+                <span class="tag">设施</span>
+                <h3>乒乓球案</h3>
+                <p>中心2楼多功能活动室<br>点此查看</p>
+              </button>
+            </div>
+            <p class="muted center" style="font-size:12px;margin:0 0 10px;">可左右滑动查看更多资源</p>
+            <button class="course-shortcut" data-go="course">
+              <span>课程报名直达<small>课程独立于单次场地预约，报名成功后按课表上课。</small></span>
+              <span class="arrow">›</span>
+            </button>
+
+            <div class="card">
+              <div class="section-head" style="margin-top:0;"><h3>选择日期</h3><button class="link" data-action="open-calendar">更多日期</button></div>
+              <div class="date-row">
+                <button class="date-btn active">今天<br>5/14</button>
+                <button class="date-btn">明天<br>5/15</button>
+                <button class="date-btn">周六<br>5/16</button>
+                <button class="date-btn">周日<br>5/17</button>
+                <button class="date-btn">周一<br>5/18</button>
+                <button class="date-btn">周二<br>5/19</button>
+                <button class="date-btn">周三<br>5/20</button>
+              </div>
+              <div class="section-head"><h3>选择时段</h3><span class="muted">灰色不可选</span></div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>上午</strong><span class="muted">8:30-11:30</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn active" data-slot="08:30-09:30"><strong>08:30-09:30</strong><span>可预约</span></button>
+                  <button class="slot-btn disabled"><strong>09:30-10:30</strong><span>已满</span></button>
+                  <button class="slot-btn" data-slot="10:30-11:30"><strong>10:30-11:30</strong><span>可预约</span></button>
+                </div>
+              </div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>下午</strong><span class="muted">14:30-17:30</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn" data-slot="14:30-15:30"><strong>14:30-15:30</strong><span>可预约</span></button>
+                  <button class="slot-btn disabled"><strong>15:30-16:30</strong><span>已满</span></button>
+                  <button class="slot-btn disabled"><strong>16:30-17:30</strong><span>不开放</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="route-badge">已选择：棋牌室 / 今天 / 08:30-09:30</div>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="reserve">返回</button>
+            <button class="btn primary" data-action="confirm-reserve">确认预约</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="visitor-reserve">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="visitor-home">‹</button><h1 class="page-title">预约</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="route-badge">当前为访客身份：可浏览全部资源；当天仍有余额的资源可发起预约，提交前需要注册正式会员。</div>
+            <div class="resource-carousel" aria-label="访客预约资源横向滑动区">
+              <section class="resource-main">
+                <div>
+                  <span class="tag blue">设施</span>
+                  <h2>乒乓球案</h2>
+                  <p>中心2楼多功能活动室<br>今日仍有余额，访客可发起预约</p>
+                </div>
+                <div class="resource-count"><span><strong>4/8</strong>余/总</span></div>
+              </section>
+              <button class="resource-peek-card" data-go="visitor-reserve">
+                <span class="tag blue">活动</span>
+                <h3>科技助眠体验</h3>
+                <p>剩余 6 / 共 20<br>今日可预约</p>
+              </button>
+            </div>
+            <p class="muted center" style="font-size:12px;margin:0 0 10px;">可左右滑动查看更多资源</p>
+            <button class="course-shortcut" data-go="course">
+              <span>查看课程报名<small>访客可查看课程信息，正式报名需先注册成为会员。</small></span>
+              <span class="arrow">›</span>
+            </button>
+            <div class="card">
+              <div class="section-head" style="margin-top:0;"><h3>选择日期</h3><span class="muted">访客仅限今天</span></div>
+              <div class="date-row">
+                <button class="date-btn active">今天<br>5/14</button>
+                <button class="date-btn" disabled style="opacity:.45;">明天<br>仅查看</button>
+                <button class="date-btn" disabled style="opacity:.45;">周六<br>仅查看</button>
+                <button class="date-btn" disabled style="opacity:.45;">周日<br>仅查看</button>
+              </div>
+              <div class="section-head"><h3>选择时段</h3><span class="muted">只显示今日余额</span></div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>上午</strong><span class="muted">剩余 2 / 共 3</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn active" data-slot="08:30-09:30"><strong>08:30-09:30</strong><span>可预约</span></button>
+                  <button class="slot-btn" data-slot="09:30-10:30"><strong>09:30-10:30</strong><span>可预约</span></button>
+                  <button class="slot-btn disabled"><strong>10:30-11:30</strong><span>已满</span></button>
+                </div>
+              </div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>下午</strong><span class="muted">剩余 2 / 共 5</span></div>
+                <div class="slot-grid">
+                  <button class="slot-btn" data-slot="14:30-15:30"><strong>14:30-15:30</strong><span>可预约</span></button>
+                  <button class="slot-btn disabled"><strong>15:30-16:30</strong><span>已满</span></button>
+                  <button class="slot-btn" data-slot="16:30-17:30"><strong>16:30-17:30</strong><span>可预约</span></button>
+                </div>
+              </div>
+              <div class="booking-card">
+                <div class="row"><span class="tag blue">活动</span><span class="tag">剩余6/共20</span></div>
+                <h3>科技助眠体验</h3>
+                <p>今日仍有名额，访客可发起预约，提交前需注册。</p>
+              </div>
+            </div>
+            <div class="route-badge">已选择：乒乓球案 / 今天 / 08:30-09:30</div>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="visitor-home">返回</button>
+            <button class="btn primary" data-action="visitor-reserve-submit">注册会员以完成预约</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="course">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="reserve-room">‹</button><h1 class="page-title">预约</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="resource-carousel" aria-label="预约资源横向滑动区">
+              <section class="course-hero" style="flex:0 0 282px;margin-bottom:0;">
+                <span class="tag">课程</span>
+                <h2>国标舞蹈课</h2>
+                <div class="course-summary">
+                  <p>国标舞蹈入门、形态教学等。</p>
+                  <p>李老师授课，舞蹈学院教授。</p>
+                  <p>报名后按课表上课，不需要每节课重复预约。</p>
+                </div>
+                <div class="metrics">
+                  <div class="metric"><span><strong>16</strong>次课</span></div>
+                  <div class="metric"><span><strong>8</strong>课时</span></div>
+                  <div class="metric"><span><strong>8人</strong>可报名</span></div>
+                </div>
+              </section>
+              <button class="resource-peek-card" data-go="reserve" aria-label="下一项资源：乒乓球案">
+                <span class="tag blue">设施</span>
+                <h3>乒乓球案</h3>
+                <p>点此查看设施资源</p>
+              </button>
+            </div>
+            <p class="muted center" style="font-size:12px;margin:0 0 10px;">可左右滑动查看更多资源</p>
+            <section class="card">
+              <h3 style="margin-top:0;">课程安排</h3>
+              <div class="course-detail-grid">
+                <div class="info-row"><strong>开课周期</strong><span>2026/5/18 - 2026/7/18</span></div>
+                <div class="info-row"><strong>上课地点</strong><span>中心2楼舞蹈活动室2</span></div>
+                <div class="info-row"><strong>授课老师</strong><span>李老师，舞蹈学院教授</span></div>
+                <div class="info-row"><strong>招生名额</strong><span>还可报名 8 人，共招 20 人</span></div>
+                <div class="info-row"><strong>报名条件</strong><span>性别不限，年龄不限，舞蹈基础不限</span></div>
+                <div class="info-row"><strong>费用</strong><span>本次课程免费</span></div>
+                <div class="info-row"><strong>其他要求</strong><span>自带舞鞋或软底鞋，保护舞蹈室地板</span></div>
+              </div>
+              <div class="slot-group">
+                <div class="row" style="margin-bottom:8px;"><strong>每周课表</strong><span class="muted">预约一次即可</span></div>
+                <div class="slot-grid">
+                  <div class="slot-btn"><strong>周三 下午</strong><span>15:30-16:30</span></div>
+                  <div class="slot-btn"><strong>周四 下午</strong><span>15:30-16:30</span></div>
+                </div>
+              </div>
+              <p class="course-note">课程不是每次上课都预约。报名成功后，本期课程名额锁定，之后按每周三、周四课表到活动中心上课即可。</p>
+            </section>
+            <div class="route-badge">报名后参加本期全部 16 次课，无需重复预约每节课。</div>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="reserve-room">返回</button>
+            <button class="btn primary" data-action="confirm-course">确认报名</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="success">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="reserve">‹</button><h1 class="page-title">预约结果</h1><span></span></div>
+          <div class="content scroll center">
+            <div class="success-mark">✓</div>
+            <h2>预约成功</h2>
+            <p class="muted">请在预约时间到达活动中心，可在“我的预约”查看预约码。</p>
+            <div class="card" style="text-align:left;">
+              <div class="info-row"><strong>资源</strong><span>乒乓球案</span></div>
+              <div class="info-row"><strong>时间</strong><span>今天 08:30-09:30</span></div>
+              <div class="info-row"><strong>地点</strong><span>中心2楼多功能活动室</span></div>
+              <div class="info-row"><strong>说明</strong><span>建议携带自己的乒乓球拍和球，公共球拍和球数量有限</span></div>
+            </div>
+            <button class="btn blue" data-action="allow-notify" style="width:100%;margin-bottom:10px;">允许活动通知</button>
+            <p class="route-badge" id="notifyHint" style="display:none;text-align:left;">将在预约活动的前一天给您发送提醒。</p>
+            <button class="btn primary" data-go="booking-detail" style="width:100%;">查看预约详情</button>
+            <button class="btn" data-go="home" style="width:100%;margin-top:10px;">返回首页</button>
+          </div>
+        </section>
+
+        <section class="view" data-page="course-success">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="course">‹</button><h1 class="page-title">报名结果</h1><span></span></div>
+          <div class="content scroll center">
+            <div class="success-mark">✓</div>
+            <h2>课程报名成功</h2>
+            <p class="muted">本期课程名额已为您保留，请按课表上课。</p>
+            <div class="card" style="text-align:left;">
+              <div class="info-row"><strong>课程</strong><span>国标舞蹈课</span></div>
+              <div class="info-row"><strong>课表</strong><span>每周三、周四 15:30-16:30</span></div>
+              <div class="info-row"><strong>地点</strong><span>中心2楼舞蹈活动室2</span></div>
+            </div>
+            <button class="btn primary" data-go="bookings" style="width:100%;">查看我的课程</button>
+            <button class="btn" data-go="home" style="width:100%;margin-top:10px;">返回首页</button>
+          </div>
+        </section>
+
+        <section class="view" data-page="my">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="home">‹</button><h1 class="page-title">我的</h1><div class="wechat-menu" aria-label="微信小程序菜单"><span class="wechat-dots"></span><span class="wechat-divider"></span><span class="wechat-circle"></span></div></div>
+          <div class="content scroll">
+            <div class="member-card">
+              <div class="member-info">
+                <div class="member-person">
+                  <div class="avatar">张</div>
+                  <div>
+                    <h2>张三</h2>
+                    <p>有效会员</p>
+                  </div>
+                </div>
+                <div class="diamond-row" aria-label="会员级别">◆ ◆ ◆</div>
+                <div class="member-meta">
+                  <span>会员ID：4882-9910</span>
+                  <span>注册日期：2026-01-08</span>
+                  <span>有效期至：2026-12-31</span>
+                </div>
+                <p>入场时出示会员卡二维码</p>
+              </div>
+              <div class="member-qr" aria-label="会员二维码占位"></div>
+            </div>
+            <div class="activity-strip">
+              <div class="activity-item"><span><strong>7</strong>本月到访</span></div>
+              <div class="activity-item"><span><strong>3</strong>本月预约</span></div>
+              <div class="activity-item"><span><strong>2</strong>已报名课程</span></div>
+            </div>
+            <div class="booking-card" data-go="bookings"><strong>我的预约</strong><p>查看场地、设施、活动预约和课程报名记录。</p></div>
+            <div class="booking-card" data-go="profile"><strong>我的档案</strong><p>查看和补充会员基础资料。</p></div>
+            <div class="booking-card" data-go="messages"><strong>通知消息</strong><p>查看预约提醒、课程通知和中心公告。</p></div>
+            <div class="card" data-go="center-info"><strong>活动中心介绍</strong><p class="muted">查看开放时间、楼层资源、联系方式。</p></div>
+            <div class="card" data-go="register-entry"><strong>会员认证与资料补全</strong><p class="muted">游客或资料缺失时从这里完成正式会员认证。</p></div>
+          </div>
+          <footer class="bottom-actions" style="grid-template-columns: 1fr;">
+            <button class="btn primary" data-go="home">返回首页</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="bookings">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="my">‹</button><h1 class="page-title">我的预约</h1><span></span></div>
+          <div class="content scroll">
+            <div class="list-tabs">
+              <button class="active">全部</button><button>待使用</button><button>已完成</button>
+            </div>
+            <div class="booking-card" data-go="booking-detail">
+              <div class="row"><span class="tag blue">设施</span><span class="tag">待使用</span></div>
+              <h3>乒乓球案</h3>
+              <p>今天 08:30-09:30 · 中心2楼多功能活动室</p>
+              <p>预约码：A1029</p>
+            </div>
+            <div class="booking-card" data-go="course-success">
+              <div class="row"><span class="tag blue">课程</span><span class="tag">已报名</span></div>
+              <h3>国标舞蹈课</h3>
+              <p>每周三、周四 15:30-16:30 · 共 16 次</p>
+            </div>
+            <div class="booking-card">
+              <div class="row"><span class="tag blue">活动</span><span class="tag gray">已完成</span></div>
+              <h3>科技助眠体验</h3>
+              <p>5月10日 10:00-11:00 · 中心3楼科技文化体验室</p>
+            </div>
+          </div>
+          <footer class="bottom-actions" style="grid-template-columns: 1fr;">
+            <button class="btn home-emphasis" data-go="home">返回首页</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="booking-detail">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="bookings">‹</button><h1 class="page-title">预约详情</h1><span></span></div>
+          <div class="content scroll">
+            <div class="card center">
+              <span class="tag">待使用</span>
+              <h2>乒乓球案</h2>
+              <p class="muted">请在预约时间前往使用。</p>
+              <div class="big-qr"></div>
+              <p>预约码：A1029</p>
+            </div>
+            <div class="card">
+              <div class="info-row"><strong>类型</strong><span>设施</span></div>
+              <div class="info-row"><strong>时间</strong><span>今天 08:30-09:30</span></div>
+              <div class="info-row"><strong>地点</strong><span>中心2楼多功能活动室</span></div>
+              <div class="info-row"><strong>状态</strong><span>待使用，办事员扫码核销</span></div>
+            </div>
+          </div>
+          <footer class="bottom-actions detail-actions">
+            <button class="btn" data-go="reserve">修改预约</button>
+            <button class="btn home-emphasis" data-go="home">返回首页</button>
+            <button class="btn danger" data-action="open-cancel">取消预约</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="profile">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="my">‹</button><h1 class="page-title">我的档案</h1><span></span></div>
+          <div class="content scroll">
+            <div class="card">
+              <div class="info-row"><strong>姓名</strong><span>张三</span></div>
+              <div class="info-row"><strong>性别</strong><span>男</span></div>
+              <div class="info-row"><strong>出生日期</strong><span>1958-08-12</span></div>
+              <div class="info-row"><strong>原单位</strong><span>榆林市某单位</span></div>
+              <div class="info-row"><strong>会员状态</strong><span>正式会员</span></div>
+            </div>
+            <button class="btn primary" data-go="register-form" style="width:100%;">修改或补充资料</button>
+          </div>
+          <footer class="bottom-actions" style="grid-template-columns: 1fr;">
+            <button class="btn home-emphasis" data-go="home">返回首页</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="register-entry">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="home">‹</button><h1 class="page-title">会员认证</h1><span></span></div>
+          <div class="content scroll center">
+            <div class="hero-card">
+              <h2>成为正式会员</h2>
+              <p>正式会员可以预约场地、设施、活动和课程。</p>
+            </div>
+            <div class="card" style="text-align:left;">
+              <strong>需要完成</strong>
+              <p class="muted">1. 微信手机号授权<br>2. 填写老干部基础资料<br>3. 等待或完成会员认证</p>
+            </div>
+            <button class="btn primary" data-go="register-form" style="width:100%;">开始填写</button>
+            <button class="btn" data-go="home" style="width:100%;margin-top:10px;">暂不注册，先浏览</button>
+          </div>
+        </section>
+
+        <section class="view" data-page="visitor-register-prompt">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="visitor-reserve">‹</button><h1 class="page-title">会员注册</h1><span></span></div>
+          <div class="content scroll">
+            <div class="hero-card">
+              <h2>注册后完成预约</h2>
+              <p>您已选择今日可预约资源。请先注册成为正式会员，注册完成后会自动回到该预约页面。</p>
+            </div>
+            <div class="card">
+              <div class="info-row"><strong>资源</strong><span>乒乓球案</span></div>
+              <div class="info-row"><strong>时间</strong><span>今天 08:30-09:30</span></div>
+              <div class="info-row"><strong>名额</strong><span>当前剩余 4 / 共 8</span></div>
+              <div class="info-row"><strong>身份</strong><span>访客 V-260515-0836</span></div>
+            </div>
+            <div class="route-badge">临时ID已与当前微信绑定。注册正式会员后，可继续沿用该身份编号并回到此资源完成预约。</div>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="visitor-reserve">返回资源</button>
+            <button class="btn primary" data-action="start-register-from-visitor">注册并继续预约</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="register-form">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="register-entry">‹</button><h1 class="page-title">填写资料</h1><span></span></div>
+          <div class="content scroll">
+            <div class="route-badge" id="registerReturnHint">手机号可自动带入进入小程序时授权的号码，也可以手动修改。必填项为姓名、性别、出生日期、手机号。</div>
+            <form class="form">
+              <div class="field"><label>姓名（必填）</label><input value="张三" /></div>
+              <div class="field"><label>性别（必填）</label><select><option>男</option><option>女</option></select></div>
+              <div class="field"><label>出生日期（必填）</label><input value="1958-08-12" /></div>
+              <div class="field"><label>手机号（必填，可自动带入，可修改）</label><input value="138****6626" /></div>
+              <div class="field"><label>身份证号（可选填）</label><input value="6108************" /></div>
+              <div class="field"><label>原单位（可选填）</label><input value="榆林市某单位" /></div>
+              <div class="field"><label>原职级（可选填）</label><input value="退休干部" /></div>
+            </form>
+          </div>
+          <footer class="bottom-actions">
+            <button class="btn" data-go="register-entry">返回</button>
+            <button class="btn primary" data-action="submit-profile">提交资料</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="scan">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="home">‹</button><h1 class="page-title">扫一扫</h1><span></span></div>
+          <div class="content">
+            <div class="scan-box">
+              <div class="scan-frame">扫码区域</div>
+            </div>
+            <div class="card">
+              <strong>可扫描</strong>
+              <p class="muted">课程签到码、设备介绍码、活动信息码、办事员提供的二维码。</p>
+            </div>
+            <button class="btn primary" data-go="scan-result" style="width:100%;">模拟扫码成功</button>
+          </div>
+        </section>
+
+        <section class="view" data-page="scan-result">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="scan">‹</button><h1 class="page-title">扫码结果</h1><span></span></div>
+          <div class="content scroll">
+            <div class="success-mark">✓</div>
+            <h2 class="center">签到成功</h2>
+            <div class="card">
+              <div class="info-row"><strong>课程</strong><span>国标舞蹈课</span></div>
+              <div class="info-row"><strong>时间</strong><span>今天 15:30</span></div>
+              <div class="info-row"><strong>地点</strong><span>中心2楼舞蹈活动室2</span></div>
+            </div>
+            <button class="btn primary" data-go="home" style="width:100%;">返回首页</button>
+          </div>
+        </section>
+
+        <section class="view" data-page="messages">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="my">‹</button><h1 class="page-title">通知消息</h1><span></span></div>
+          <div class="content scroll">
+            <div class="booking-card"><span class="tag">预约提醒</span><h3>乒乓球案即将开始</h3><p>您的预约将在今天 08:30 开始，请按时到达。</p></div>
+            <div class="booking-card"><span class="tag blue">课程通知</span><h3>国标舞蹈课开课提醒</h3><p>本周三下午 15:30 在舞蹈活动室2上课。</p></div>
+            <div class="booking-card"><span class="tag gray">中心通知</span><h3>端午节开放时间调整</h3><p>请以活动中心现场公告为准。</p></div>
+          </div>
+          <footer class="bottom-actions" style="grid-template-columns: 1fr;">
+            <button class="btn home-emphasis" data-go="home">返回首页</button>
+          </footer>
+        </section>
+
+        <section class="view" data-page="center-info">
+          <div class="statusbar"><span>09:41</span><span class="sys"><i></i><i></i></span></div>
+          <div class="topbar"><button class="back" data-go="home">‹</button><h1 class="page-title">中心介绍</h1><span></span></div>
+          <div class="content scroll">
+            <div class="hero-card">
+              <h2>榆林老干部活动中心</h2>
+              <p>为老干部提供活动、课程、文化体验和健康服务。</p>
+            </div>
+            <div class="card"><strong>开放时间</strong><p class="muted">上午 8:00-12:00，下午 14:00-17:30。</p></div>
+            <div class="card"><strong>主要资源</strong><p class="muted">舞蹈活动室、棋牌室、多功能活动室、科技文化体验室、保健室、书画创作室等。</p></div>
+            <div class="card"><strong>联系方式</strong><p class="muted">地址、电话和交通信息可在正式版补充。</p></div>
+          </div>
+          <footer class="bottom-actions" style="grid-template-columns: 1fr;">
+            <button class="btn home-emphasis" data-go="home">返回首页</button>
+          </footer>
+        </section>
+
+        <div class="modal" id="cancelModal">
+          <div class="dialog">
+            <h3>确认取消预约？</h3>
+            <p class="muted">取消后，该时段将释放给其他会员预约。</p>
+            <div class="dialog-actions">
+              <button class="btn" data-action="close-cancel">再想想</button>
+              <button class="btn danger" data-action="confirm-cancel">确认取消</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal" id="calendarModal">
+          <div class="dialog">
+            <h3>选择更多日期</h3>
+            <p class="muted">这里用于低保真示意：正式版本点击后弹出月历，可选择未来一个月内的开放日期。</p>
+            <div class="date-row" style="grid-template-columns: repeat(3, 1fr);">
+              <button class="date-btn">5/21<br>周四</button>
+              <button class="date-btn">5/22<br>周五</button>
+              <button class="date-btn">5/23<br>周六</button>
+            </div>
+            <div class="dialog-actions">
+              <button class="btn" data-action="close-calendar">关闭</button>
+              <button class="btn primary" data-action="close-calendar">确定</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal" id="notifyModal">
+          <div class="dialog">
+            <h3>允许活动通知？</h3>
+            <p class="muted">低保真示意微信订阅消息授权弹窗。允许后，系统将在预约活动前一天发送提醒。</p>
+            <div class="dialog-actions">
+              <button class="btn" data-action="deny-notify">暂不允许</button>
+              <button class="btn primary" data-action="confirm-notify">允许</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="notes">
+      <h2>原型说明</h2>
+      <p>这一版用于总体产品经理检查页面和流程，不用于最终视觉交付。点击左侧目录或手机内按钮可以跳转。</p>
+      <div class="route-badge">v5 修正：03-01 补齐课程信息；02-01/02-04 保持 7 天日期；课程入口从单次资源横滑卡中独立出来。</div>
+      <h2>已覆盖页面</h2>
+      <ul>
+        <li>首页、扫一扫、我的。</li>
+        <li>单次预约：场地/设施/活动，包含多时段选择。</li>
+        <li>课程报名：按课程期报名，不逐节预约。</li>
+        <li>预约成功、课程报名成功、我的预约、预约详情、取消确认。</li>
+        <li>注册入口、资料填写、我的档案、通知消息、中心介绍。</li>
+      </ul>
+      <h2>关键状态</h2>
+      <p>左侧可以切换“正式会员”和“游客/未认证”。游客点击确认预约或确认报名，会被引导到会员认证入口。</p>
+      <div class="route-badge" id="routeNote">当前页面：首页 / 会员码</div>
+    </aside>
+  </main>
+
+  <script>
+    const pageTitles = {
+      'first-entry': '00-01 首次进入',
+      home: '01-01 首页 / 会员码',
+      'center-info': '01-02 中心介绍',
+      'visitor-home': '01-03 访客首页',
+      reserve: '02-01 预约：场地/设施/活动',
+      success: '02-02 预约成功',
+      'booking-detail': '02-03 预约详情',
+      'reserve-room': '02-04 预约：棋牌室滑动结果',
+      'visitor-reserve': '02-05 访客预约：当天资源',
+      course: '03-01 预约：课程类资源',
+      'course-success': '03-02 课程报名成功',
+      my: '04-01 我的',
+      bookings: '04-02 我的预约',
+      profile: '04-03 我的档案',
+      messages: '04-04 通知消息',
+      'register-entry': '05-01 注册入口',
+      'register-form': '05-02 注册信息填写',
+      'visitor-register-prompt': '05-03 访客预约注册提示',
+      scan: '06-01 扫一扫',
+      'scan-result': '06-02 扫码结果'
+    };
+
+    let currentRole = 'formal';
+    let currentPage = 'home';
+    let selectedSlot = '08:30-09:30';
+    let pendingAfterRegister = null;
+
+    function go(page) {
+      if (!pageTitles[page]) return;
+      currentPage = page;
+      document.querySelectorAll('.view').forEach(view => {
+        view.classList.toggle('active', view.dataset.page === page);
+      });
+      document.querySelectorAll('#pageNav button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.go === page);
+      });
+      document.getElementById('routeNote').textContent = '当前页面：' + pageTitles[page];
+      location.hash = page;
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      document.querySelectorAll('[data-role]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.role === role);
+      });
+      document.querySelectorAll('[data-member-text]').forEach(el => {
+        el.textContent = role === 'formal' ? '正式会员' : '游客';
+      });
+    }
+
+    function confirmWithMember(targetPage) {
+      if (currentRole !== 'formal') {
+        pendingAfterRegister = currentPage === 'course' ? 'course' : currentPage || 'reserve';
+        go('register-entry');
+        return;
+      }
+      go(targetPage);
+    }
+
+    document.addEventListener('click', event => {
+      const goTarget = event.target.closest('[data-go]');
+      if (goTarget) {
+        go(goTarget.dataset.go);
+        return;
+      }
+
+      const roleTarget = event.target.closest('[data-role]');
+      if (roleTarget) {
+        setRole(roleTarget.dataset.role);
+        return;
+      }
+
+      const slotTarget = event.target.closest('[data-slot]');
+      if (slotTarget && !slotTarget.classList.contains('disabled')) {
+        selectedSlot = slotTarget.dataset.slot;
+        document.querySelectorAll('[data-slot]').forEach(btn => btn.classList.remove('active'));
+        slotTarget.classList.add('active');
+        document.getElementById('slotSummary').textContent = '已选择：乒乓球案 / 今天 / ' + selectedSlot;
+        return;
+      }
+
+      const action = event.target.closest('[data-action]')?.dataset.action;
+      if (action === 'confirm-reserve') confirmWithMember('success');
+      if (action === 'confirm-course') confirmWithMember('course-success');
+      if (action === 'submit-profile') {
+        setRole('formal');
+        const nextPage = pendingAfterRegister;
+        pendingAfterRegister = null;
+        go(nextPage || 'profile');
+      }
+      if (action === 'enter-visitor') {
+        setRole('visitor');
+        go('visitor-home');
+      }
+      if (action === 'visitor-reserve-submit') {
+        pendingAfterRegister = 'visitor-reserve';
+        go('visitor-register-prompt');
+      }
+      if (action === 'start-register-from-visitor') {
+        pendingAfterRegister = 'visitor-reserve';
+        go('register-form');
+      }
+      if (action === 'open-cancel') document.getElementById('cancelModal').classList.add('active');
+      if (action === 'close-cancel') document.getElementById('cancelModal').classList.remove('active');
+      if (action === 'confirm-cancel') {
+        document.getElementById('cancelModal').classList.remove('active');
+        go('bookings');
+      }
+      if (action === 'open-calendar') document.getElementById('calendarModal').classList.add('active');
+      if (action === 'close-calendar') document.getElementById('calendarModal').classList.remove('active');
+      if (action === 'allow-notify') document.getElementById('notifyModal').classList.add('active');
+      if (action === 'deny-notify') document.getElementById('notifyModal').classList.remove('active');
+      if (action === 'confirm-notify') {
+        document.getElementById('notifyModal').classList.remove('active');
+        document.getElementById('notifyHint').style.display = 'block';
+      }
+    });
+
+    window.addEventListener('hashchange', () => {
+      const page = location.hash.replace('#', '');
+      if (page && page !== currentPage) go(page);
+    });
+
+    const initial = location.hash.replace('#', '') || 'first-entry';
+    setRole(initial === 'visitor-home' ? 'visitor' : 'formal');
+    go(pageTitles[initial] ? initial : 'first-entry');
+  </script>
+</body>
+</html>

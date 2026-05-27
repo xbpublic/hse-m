@@ -1,0 +1,78 @@
+<view class="figma-page course-page">
+  <view class="status-bar">
+    <text class="status-time">9:41</text>
+    <view class="status-icons">
+      <view class="signal-bars">
+        <view></view><view></view><view></view>
+      </view>
+      <view class="wifi-mark"></view>
+      <view class="battery-mark"></view>
+    </view>
+  </view>
+
+  <view class="course-header">
+    <view class="back-button"></view>
+    <text class="course-title">课程预约</text>
+    <view class="wechat-capsule">
+      <view class="dot-row"><view></view><view></view><view></view></view>
+      <view class="capsule-divider"></view>
+      <view class="circle-dot"></view>
+    </view>
+  </view>
+
+  <view class="course-main">
+    <view class="welcome-block">
+      <text class="welcome-title">榆林老干部活动中心 欢迎您</text>
+      <text class="welcome-subtitle">精选课程</text>
+    </view>
+
+    <view class="calendar-card">
+      <view class="calendar-ring">
+        <view class="ring-line ring-line-a"></view>
+        <view class="ring-line ring-line-b"></view>
+        <view class="ring-line ring-line-c"></view>
+        <text class="ring-text ring-text-top">周一</text>
+        <text class="ring-text ring-text-right">周三</text>
+        <text class="ring-text ring-text-bottom">周五</text>
+        <text class="ring-text ring-text-left">周日</text>
+      </view>
+    </view>
+
+    <view class="course-list-section">
+      <view class="course-section-head">
+        <text class="course-section-title">课程预约</text>
+        <text class="course-section-link">全部课程</text>
+      </view>
+
+      <scroll-view class="course-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view wx:for="{{courses}}" wx:key="title" class="course-card">
+          <view class="course-cover {{item.imageClass}}">
+            <text class="course-tag">{{item.tag}}</text>
+          </view>
+          <view class="course-info">
+            <text class="course-card-title">{{item.title}}</text>
+            <view class="course-meta">
+              <view class="pin-icon"></view>
+              <text>{{item.location}}</text>
+            </view>
+            <view class="course-foot">
+              <text>{{item.time}}</text>
+              <view class="arrow-mark"></view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view class="course-bottom-nav">
+    <view class="course-bottom-link">
+      <view class="support-icon"></view>
+      <text>联系客服</text>
+    </view>
+    <view class="course-bottom-link home-link">
+      <view class="home-icon"></view>
+      <text>返回首页</text>
+    </view>
+  </view>
+</view>
